@@ -178,7 +178,7 @@ Solving all ~100 targets takes about 250 ms in Node.
 
 ### 7.2 Daily selection
 
-- **Seed:** the string `"smuggler-" + YYYY-MM-DD`, using the device's local date.
+- **Seed:** the string `"smuggler-" + YYYY-MM-DD`, using the device's local date. From 2026-11-30 the prefix carries a salt (see `pickDay()` in `index.html`), so every day from then on got a fresh draw.
 - **Random generator:** an FNV-1a hash of the seed, then xorshift.
 - For each level (easy, medium, hard), shuffle that level's pool with Fisher–Yates and take the first target whose `twoCount` reaches the minimum: 12 for easy, 8 for medium, 4 for hard.
 

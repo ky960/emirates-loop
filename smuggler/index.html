@@ -280,7 +280,8 @@ const POOL={
 function rng(seed){ let h=2166136261; for(const c of seed){h^=c.charCodeAt(0); h=Math.imul(h,16777619);} return ()=>{h^=h<<13;h^=h>>>17;h^=h<<5;return ((h>>>0)%1e9)/1e9;}; }
 const MIN_HIDINGS={easy:12,medium:8,hard:4};
 function pickDay(dateKey, idx, solvedCache){
-  const r=rng("smuggler-"+dateKey); const picks=[];
+  // From 30 Nov 2026 the seed has a new salt, so the earlier preview of upcoming words no longer applies.
+  const r=rng((dateKey>="2026-11-30"?"smuggler-b23c6394-":"smuggler-")+dateKey); const picks=[];
   for(const lvl of ["easy","medium","hard"]){
     const pool=[...POOL[lvl]];
     for(let i=pool.length-1;i>0;i--){const j=Math.floor(r()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]];}
