@@ -19,12 +19,14 @@
 /* one screen: canvas stage, centred. single warm counter-top look */
 :root{--wood:#17494a;--ink:#3b2418;color-scheme:light}
 html,body{height:100%;overflow:hidden}
-body{background:var(--wood);color:var(--ink);display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body{background:var(--wood);color:var(--ink);display:flex;align-items:center;justify-content:center;margin:0}
+#safe{position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 canvas{display:block;border-radius:18px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
 canvas:focus-visible{outline:3px solid var(--ink)}
 </style>
 </head>
 <body>
+<div id="safe"></div>
 <canvas id="c" tabindex="0" aria-label="Kitchen Loop game. Tap a lane, or press keys 1 to 5, to give the chef ingredients."></canvas>
 <script id="logic">
 const SLOTS=32;
@@ -113,7 +115,18 @@ const stars=g=>1+g.boost.space+g.boost.clear; // 3 stars with no boosters used
 </script>
 <script>
 const cv=document.getElementById('c');let x=cv.getContext('2d'),W=400,H=720;
-function fit(){const s=Math.min((innerWidth-32)/W,document.body.clientHeight/H),d=devicePixelRatio||1;cv.style.width=W*s+'px';cv.style.height=H*s+'px';cv.width=W*s*d;cv.height=H*s*d;x.setTransform(s*d,0,0,s*d,0,0)}
+let V={x0:0,y0:0,x1:W,y1:H,s:1,ox:0,oy:0}; // the visible area in game units, plus the game's scale and offset in CSS pixels
+function fit(){
+  const cw=innerWidth,ch=innerHeight,d=devicePixelRatio||1,cs=getComputedStyle(document.getElementById('safe')),st=parseFloat(cs.paddingTop)||0,sb=parseFloat(cs.paddingBottom)||0;
+  if(cw<=560&&cw/ch<.8){ // phone held upright: fill the screen, extend the scenery to the edges, keep clear of the notch and home bar
+    const s=Math.min(cw/W,(ch-st-sb)/H),ox=(cw-W*s)/2,oy=st+(ch-st-sb-H*s)/2;
+    cv.style.width=cw+'px';cv.style.height=ch+'px';cv.style.borderRadius='0';cv.width=Math.round(cw*d);cv.height=Math.round(ch*d);
+    V={x0:-ox/s,y0:-oy/s,x1:(cw-ox)/s,y1:(ch-oy)/s,s,ox,oy};x.setTransform(s*d,0,0,s*d,ox*d,oy*d)}
+  else{ // tablet or computer: a framed card with a margin
+    const s=Math.min((cw-32)/W,(ch-32)/H);
+    cv.style.width=W*s+'px';cv.style.height=H*s+'px';cv.style.borderRadius='18px';cv.width=Math.round(W*s*d);cv.height=Math.round(H*s*d);
+    V={x0:0,y0:0,x1:W,y1:H,s,ox:0,oy:0};x.setTransform(s*d,0,0,s*d,0,0)}
+}
 addEventListener('resize',fit);fit();
 const INK='#5a2e1c';
 function rr(a,b,w,h,r,f,s,lw){x.beginPath();x.roundRect(a,b,w,h,r);if(f){x.fillStyle=f;x.fill()}if(s){x.strokeStyle=s;x.lineWidth=lw||2;x.stroke()}}
@@ -216,17 +229,20 @@ function person(s,happy,cross){
 }
 function bottle(a,b,c){shape(`M${a-9} ${b} L${a-9} ${b-22} Q${a-9} ${b-30} ${a-4} ${b-31} L${a+4} ${b-31} Q${a+9} ${b-30} ${a+9} ${b-22} L${a+9} ${b}Z`,c,INK,1.8);shape(`M${a-4} ${b-31} L${a-1.5} ${b-42} L${a+1.5} ${b-42} L${a+4} ${b-31}Z`,c,INK,1.6);rr(a-7,b-19,14,10,2,'#fff4dc');line([a-5,b-26,a-5,b-22],'rgba(255,255,255,.6)',2)}
 function shake(a,b){line([a+3,b-28,a+8,b-45],'#e8454f',3);shape(`M${a-11} ${b-26} L${a+11} ${b-26} L${a+7} ${b} L${a-7} ${b}Z`,'#ffa8bd',INK,1.8);for(const[p,q,r]of[[-6,-28,6],[5,-28,6],[0,-32,7]])el(a+p,b+q,r,r*.8,'#fff8ef',INK,1.2);el(a-1,b-39,4,4,'#d91f3a',INK,1.2);line([a-6,b-20,a-4,b-5],'rgba(255,255,255,.6)',2.5)}
-function lamp(a){line([a,-20,a,16],INK,2.5);el(a,45,15,9,'rgba(255,240,150,.55)');shape(`M${a-20} 40 C${a-19} 8 ${a+19} 8 ${a+20} 40Z`,grad(12,40,'#ff6b62','#c62832'),INK,2.2);el(a,41,6,5,'#fff3a8',INK,1.4);curve(a-13,32,a-10,20,a-2,18,'rgba(255,255,255,.55)',2.5)}
+function lamp(a){line([a,Math.min(-20,V.y0/.7),a,16],INK,2.5);el(a,45,15,9,'rgba(255,240,150,.55)');shape(`M${a-20} 40 C${a-19} 8 ${a+19} 8 ${a+20} 40Z`,grad(12,40,'#ff6b62','#c62832'),INK,2.2);el(a,41,6,5,'#fff3a8',INK,1.4);curve(a-13,32,a-10,20,a-2,18,'rgba(255,255,255,.55)',2.5)}
 function room(){
-  x.fillStyle=grad(0,112,'#d4f3ee','#a9e0d8');x.fillRect(-20,-20,440,134);
-  for(let i=0;i<=10;i++)line([i*40,0,i*40,112],'rgba(255,255,255,.65)',2);
-  for(const y of[28,66])line([0,y,400,y],'rgba(255,255,255,.65)',2);
+  const L=Math.min(0,V.x0-2),R=Math.max(400,V.x1+2),T=Math.min(-20,V.y0-2),B=Math.max(720,V.y1+2);
+  x.fillStyle=grad(0,112,'#d4f3ee','#a9e0d8');x.fillRect(L,T,R-L,134-T);
+  for(let i=Math.floor(L/40);i<=Math.ceil(R/40);i++)line([i*40,T,i*40,112],'rgba(255,255,255,.65)',2);
+  for(let y=66;y>T;y-=38)line([L,y,R,y],'rgba(255,255,255,.65)',2);
   // red and chrome counter rail
-  rr(-20,104,440,18,0,grad(104,122,'#f0545c','#b8232f'),INK,2);line([0,110,400,110],'#f4f7fa',3);
+  rr(L-2,104,R-L+4,18,0,grad(104,122,'#f0545c','#b8232f'),INK,2);line([L,110,R,110],'#f4f7fa',3);
   // checkered floor
-  for(let r=0;r<16;r++)for(let c=0;c<10;c++){x.fillStyle=(r+c)%2?'#fff3dd':'#e5737a';x.fillRect(c*40,122+r*40,40,40)}
-  x.fillStyle=grad(122,720,'rgba(60,20,20,.05)','rgba(60,20,20,.28)');x.fillRect(0,122,400,598);
+  for(let r=0;122+r*40<B;r++)for(let c=Math.floor(L/40);c<Math.ceil(R/40);c++){x.fillStyle=((r+c)%2+2)%2?'#fff3dd':'#e5737a';x.fillRect(c*40,122+r*40,40,40)}
+  x.fillStyle=grad(122,720,'rgba(60,20,20,.05)','rgba(60,20,20,.28)');x.fillRect(L,122,R-L,B-122);
 }
+function dim(c){x.fillStyle=c;x.fillRect(Math.min(-20,V.x0-2),Math.min(-20,V.y0-2),Math.max(440,V.x1-V.x0+4),Math.max(760,V.y1-V.y0+4))}
+
 function button(a,b,w,h,label,size){rr(a,b+4,w,h,h/2,'#2f5e1d');rr(a,b,w,h,h/2,grad(b,b+h,'#8fd354','#519a2c'),'#2f5e1d',2.5);text(label,a+w/2,b+h/2+1,size,'#fff',0,'#2f5e1d')}
 let drops=[];
 const pose={l:[-43,5,28],r:[43,5,28],yaw:0,pitch:0};
@@ -340,7 +356,7 @@ function draw(f){
   rr(90,534,220,24,12,'#6b3a20',INK,2);if(n)rr(93,537,Math.max(18,214*n/g.cap),18,9,hot?'#e5503f':'#6db33a');
   text('Belt '+n+' / '+g.cap,200,547,14,'#fff',0,INK);
   // control tray
-  rr(2,561,396,170,18,'#5f321c',INK,2.5);
+  if(V.y1>722||V.x0<-1)rr(V.x0-4,561,V.x1-V.x0+8,Math.max(V.y1,731)-561+4,18,'#5f321c',INK,2.5);else rr(2,561,396,170,18,'#5f321c',INK,2.5);
   // lanes: the front four of each stack
   g.lanes.forEach((l,i)=>{
     const a=8+i*78;rr(a,566,72,114,14,'#a8683c',INK,2);
@@ -376,7 +392,7 @@ function booststrip(){
 }
 function star(a,b,r,on){let d='';for(let i=0;i<10;i++){const q=-Math.PI/2+i*Math.PI/5,k=i%2?r*.48:r;d+=(i?'L':'M')+(a+Math.cos(q)*k)+' '+(b+Math.sin(q)*k)}shape(d+'Z',on?'#ffc928':'#d9cdb8',INK,r>12?2.2:1.4)}
 function map(){
-  x.fillStyle='rgba(23,60,62,.9)';x.fillRect(-20,-20,440,760);
+  dim('rgba(23,60,62,.9)');
   text('Kitchen Loop',200,78,32,'#fff4dc',0,INK);text('★ '+Object.values(best).reduce((p,q)=>p+q,0)+' collected',200,122,18,'#ffd96a');speaker(367,37);
   for(let i=0;i<20;i++){
     const n=page*20+i+1,[a,b]=mapXY(i),open=n<=reached;
@@ -390,7 +406,7 @@ function map(){
   text('Tap a level to play',200,640,16,'#cfe0e0');
 }
 function endPanel(h,n,btn){
-  x.fillStyle='rgba(50,22,8,.62)';x.fillRect(-20,-20,440,760);rr(44,222,312,270,28,'#fff4dc',INK,4);
+  dim('rgba(50,22,8,.62)');rr(44,222,312,270,28,'#fff4dc',INK,4);
   rr(80,200,240,54,18,grad(200,254,'#ee5a4f','#b52b29'),INK,3);text(h,200,229,29,'#fff',0,INK);
   if(n){for(let k=0;k<3;k++)star(130+k*70,318-(k===1?14:0),30,k<n);text(n===3?'Perfect, no boosters!':'Use no boosters for 3 stars',200,378,16)}
   else if(g.why==='walk'){for(let k=0;k<3;k++)heart(160+k*40,300,14,false);text('Three guests got tired',200,338,17);text('of waiting.',200,362,17)}
@@ -423,14 +439,14 @@ const TWIST_INFO={
   lids:{title:'Covered lanes',long:['Lids hide the back of each lane.','You only see the food at the front,','the food a tap will send.','Plan as you go!'],short:['Lids hide the back of each lane.','You only see the front.']},
   ice:{title:'Frozen lanes',long:['Now and then a lane freezes.','You can\'t tap a frozen lane.','Serve '+MELT+' dishes to melt the ice.','Tip: a lane glows blue before it','freezes. Grab what you need!'],short:['Lanes freeze now and then.','Serve '+MELT+' dishes to melt the ice.']}};
 function challengePanel(){
-  x.fillStyle='rgba(50,22,8,.62)';x.fillRect(-20,-20,440,760);rr(44,180,312,340,28,'#fff4dc',INK,4);rr(54,190,292,320,20,null,'#e8b968',2);
+  dim('rgba(50,22,8,.62)');rr(44,180,312,340,28,'#fff4dc',INK,4);rr(54,190,292,320,20,null,'#e8b968',2);
   rr(80,158,240,54,18,grad(158,212,'#8c55c4','#5d2f93'),INK,3);text('Challenge!',200,187,29,'#fff',0,INK);
   const two=g.twist.length>1,small=(q,y,c)=>{x.font='600 15px Fredoka,ui-rounded,system-ui,sans-serif';x.fillStyle=c||'#7a4a34';x.textAlign='center';x.textBaseline='middle';x.fillText(q,200,y)};
   if(two)g.twist.forEach((k,i)=>{const y=248+i*104,T=TWIST_INFO[k];twistIcon(k,92,y);text(T.title,126,y,21,INK,'left');T.short.forEach((q,j)=>small(q,y+34+j*22))});
   else{const k=g.twist[0],T=TWIST_INFO[k];twistIcon(k,92,248);text(T.title,126,248,22,INK,'left');
     T.long.forEach((q,j)=>small(q,290+j*24,/^Tip|freezes\. Grab|lose!$/.test(q)?'#b8232f':null))}
   button(110,450,180,48,'Start',22)}
-function panel(h,a,b,c,btn){x.fillStyle='rgba(50,22,8,.62)';x.fillRect(-20,-20,440,760);rr(44,222,312,262,28,'#fff4dc',INK,4);rr(54,232,292,242,20,null,'#e8b968',2);
+function panel(h,a,b,c,btn){dim('rgba(50,22,8,.62)');rr(44,222,312,262,28,'#fff4dc',INK,4);rr(54,232,292,242,20,null,'#e8b968',2);
   rr(80,200,240,54,18,grad(200,254,'#ee5a4f','#b52b29'),INK,3);text(h,200,229,29,'#fff',0,INK);
   [0,1,5].forEach((t,i)=>sushi(t,146+i*54,286,1.25));[a,b,c].forEach((q,i)=>text(q,200,326+i*23,17));button(110,408,180,48,btn,22)}
 function tapLane(i){if(screen!=='game'||g.state!=='play'||g.intro)return;const t=g.lanes[i][0],m=send(g,i);if(m){SFX.tap();SFX.cook(m)}for(let j=0;j<m;j++)drops.push({t,a:44+i*78,k:-j*.25})}
@@ -456,7 +472,7 @@ function tapAt(a,b){
   else if(b>562&&b<682)tapLane(Math.max(0,Math.min(4,Math.floor((a-5)/78))));
 }
 function toggleSound(){muted=!muted;save('kitchen-muted',muted)}
-cv.addEventListener('pointerdown',e=>{audio();const r=cv.getBoundingClientRect();tapAt((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height)});
+cv.addEventListener('pointerdown',e=>{audio();const r=cv.getBoundingClientRect();tapAt((e.clientX-r.left-V.ox)/V.s,(e.clientY-r.top-V.oy)/V.s)});
 addEventListener('keydown',e=>{audio();
   if(e.key>='1'&&e.key<='5')tapLane(e.key-1);
   else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(screen==='title')openMap();else if(screen==='map')playLevel(Math.min(level,reached));else if(g.intro)g.intro=false;else if(g.state==='won')playLevel(level+1);else if(g.state==='lost')playLevel(level)}
