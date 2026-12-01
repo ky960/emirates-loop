@@ -52,7 +52,7 @@ Both share the same origin, so the new app imports the old app's settings and ri
 
 A phone-first conveyor puzzle game in `kitchen-loop/`, live at `https://ky960.github.io/emirates-loop/kitchen-loop/`. One self-contained page with no build step. It can be added to the home screen and opens full screen with its own icon. Progress (level, stars, mute) is kept in the browser on that device.
 
-From level 15 each level has a challenge, in turn: **Impatient guests** (each guest's clock refills when a dish reaches them; if it runs out after about 34 s they cancel, the order goes to the back of the queue, and three walk-outs lose the level), **Covered lanes** (only the front run of each lane is shown) and **Frozen lane** (the shortest lane is iced for about 19 s). From level 30 two are combined. A card explains the challenge before the level starts, and the level map marks challenge levels with a purple badge.
+From level 15 each level has a challenge, in turn: **Impatient guests** (each guest's clock refills when a dish reaches them; if it runs out after about 34 s they cancel, the order goes to the back of the queue, and three walk-outs lose the level), **Covered lanes** (only the front run of each lane is shown) and **Frozen lanes** (all through the level a lane frosts over for 2 s, then freezes and thaws only after 4 more dishes are served, or straight away if every other lane is empty; the ice goes for a lane whose front a guest wants). From level 30 two are combined. A card explains the challenge before the level starts, and the level map marks challenge levels with a purple badge.
 
 ## Map data
 
