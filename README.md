@@ -48,6 +48,10 @@ Both share the same origin, so the new app imports the old app's settings and ri
 1. Set *Settings → Pages → Source* to **GitHub Actions**.
 2. Run the **Deploy** workflow (Actions tab → Deploy → Run workflow). It builds `app/` and publishes it at the site root.
 
+## Kitchen Loop
+
+A phone-first conveyor puzzle game in `kitchen-loop/`, live at `https://ky960.github.io/emirates-loop/kitchen-loop/`. One self-contained page with no build step. It can be added to the home screen and opens full screen with its own icon. Progress (level, stars, mute) is kept in the browser on that device.
+
 ## Map data
 
 © OpenStreetMap contributors via OpenFreeMap and OpenMapTiles · routing by OSRM · terrain from open elevation tiles on AWS (Mapzen) · offline fallback: Natural Earth (public domain).
