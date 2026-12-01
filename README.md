@@ -52,6 +52,8 @@ Both share the same origin, so the new app imports the old app's settings and ri
 
 A phone-first conveyor puzzle game in `kitchen-loop/`, live at `https://ky960.github.io/emirates-loop/kitchen-loop/`. One self-contained page with no build step. It can be added to the home screen and opens full screen with its own icon. Progress (level, stars, mute) is kept in the browser on that device.
 
+From level 15 each level has a challenge, in turn: **Rush hour** (the belt runs faster), **Covered lanes** (only the front run of each lane is shown) and **Frozen lane** (the shortest lane is iced for about 19 s). From level 30 two are combined. A card explains the challenge before the level starts, and the level map marks challenge levels with a purple badge.
+
 ## Map data
 
 © OpenStreetMap contributors via OpenFreeMap and OpenMapTiles · routing by OSRM · terrain from open elevation tiles on AWS (Mapzen) · offline fallback: Natural Earth (public domain).
