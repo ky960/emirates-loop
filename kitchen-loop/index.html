@@ -94,7 +94,7 @@ function newGame(n){
   for(let i=0;i<4;i++)g.seats.push(g.queue.shift()||null);
   return g;
 }
-const load=g=>g.belt.filter(x=>x!==null).length+g.pending.length;
+const load=g=>g.belt.filter(x=>x!==null).length+g.pending.length+(g.hold?g.hold[0]+g.hold[1]:0); // sausages and buns on the side board take belt space too
 function send(g,i){
   const lane=g.lanes[i];
   if(g.state!=='play'||!lane.length||g.pending.length||frozen(g,i))return 0;
