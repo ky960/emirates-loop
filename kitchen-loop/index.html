@@ -695,18 +695,24 @@ function booststrip(){
   if(g.jam&&g.state==='play'){rr(108,500,184,26,13,'#fff2b0',INK,2);text('Jammed! Use a booster',200,514,14,'#b8232f')}
 }
 function star(a,b,r,on){let d='';for(let i=0;i<10;i++){const q=-Math.PI/2+i*Math.PI/5,k=i%2?r*.48:r;d+=(i?'L':'M')+(a+Math.cos(q)*k)+' '+(b+Math.sin(q)*k)}shape(d+'Z',on?'#ffc928':'#d9cdb8',INK,r>12?2.2:1.4)}
-// ---------- the journey map: a storybook food-land, level 1 at the bottom ----------
-const ZONES=[[1,'The Diner','#ffe7c2','#f7c98f','diner'],[15,'Challenge Lane','#efe0ff','#cdb2f5','challenge'],[30,'Double Trouble','#e3d6ff','#b79cf0','double'],
-  [41,'Booster Bay','#d8f3ff','#9fd6f2','boost'],[45,'Food Truck Park','#e2f6c8','#a8db84','truck'],[55,'Bird Park','#dff3ff','#a8d8b0','birds'],
-  [61,'Ice Cream Corner','#ffe6f0','#ffc2d8','ice'],[75,'The Grand Mix','#fff3c8','#ffd27a','mix']];
-const STEP=86,mapTop=()=>Math.max(100,reached+4);
-const nodeY=n=>(mapTop()-n)*STEP+230,nodeX=n=>200+Math.sin(n*.62)*100;
+// ---------- the journey map: islands of cake and park in a soda sea, level 1 at the bottom ----------
+// ZONES: first level, name, frosting/grass top (light, dark), cliff layers (top to bottom), kind
+const ZONES=[[1,'The Diner',['#fff3dc','#f4d6a0'],['#f7e2c0','#8a4f2a','#fff1dc','#6b3a20'],'cake'],
+  [15,'Challenge Lane',['#f1e4ff','#cfb2f5'],['#efe1ff','#7a4aa8','#fff','#5a3184'],'cake'],
+  [30,'Double Trouble',['#e6d8ff','#b596ee'],['#e3d3ff','#6a3c9c','#fbe9ff','#4b2878'],'cake'],
+  [41,'Booster Bay',['#b6ec86','#6fbf4a'],['#d9c3a0','#a8865c','#c9ad85','#7a5c3a'],'park'],
+  [45,'Food Truck Park',['#b9ef8a','#6cc048'],['#d6b68c','#a07a50','#c4a27a','#755533'],'park'],
+  [55,'Bird Park',['#c4f09a','#79c65a'],['#e2d2b8','#b09878','#d4c0a0','#8a7254'],'park'],
+  [61,'Ice Cream Corner',['#ffe0ec','#ffadc9'],['#f2c27a','#c98a3a','#f6d49a','#a8682a'],'waffle'],
+  [75,'The Grand Mix',['#fff2c4','#ffd06a'],['#ff9fbf','#fff4dc','#9fd8ff','#ffd23a'],'cake']];
+const PER=5,STEP=82,GAP=96,mapTop=()=>Math.max(100,Math.ceil((reached+4)/PER)*PER);
+const isle=n=>Math.floor((n-1)/PER);
+const nodeY=n=>{const top=mapTop();return (top-n)*STEP+(isle(top)-isle(n))*GAP+250};
+const nodeX=n=>{const k=isle(n),j=(n-1)%PER;return 200+(k%2?-10:10)+[-58,56,-46,62,-12][j]*(k%2?-1:1)};
 let mapScroll=0,mapVel=0,drag=null;
-const clampScroll=v=>Math.max(nodeY(mapTop())-200,Math.min(nodeY(1)-520,v));
+const clampScroll=v=>Math.max(nodeY(mapTop())-230,Math.min(nodeY(1)-520,v));
 const zoneOf=n=>{let z=ZONES[0];for(const q of ZONES)if(n>=q[0])z=q;return z};
 const hsh=n=>{const v=Math.sin(n*12.9898+4.1)*43758.5453;return v-Math.floor(v)};
-const sideOf=n=>nodeX(n)<200?1:-1; // which side of the road is free for scenery
-// --- scenery pieces (each drawn around its own base point) ---
 function mHill(a,b,w,h,c){shape(`M${a-w} ${b} Q${a-w*.6} ${b-h} ${a} ${b-h} Q${a+w*.6} ${b-h} ${a+w} ${b}Z`,c,'rgba(90,46,28,.35)',1.5)}
 function lolly(a,b,c){line([a,b,a,b-26],'#fff',3.5);line([a,b,a,b-26],'rgba(90,46,28,.4)',1);el(a,b-32,9,9,c,INK,1.6);x.save();x.beginPath();x.arc(a,b-32,5,0,4.5);x.strokeStyle='#fff';x.lineWidth=2;x.stroke();x.restore()}
 function mushroom(a,b,c){rr(a-4,b-12,8,12,3,'#fff4dc',INK,1.3);shape(`M${a-13} ${b-11} Q${a} ${b-30} ${a+13} ${b-11}Z`,c,INK,1.5);for(const[p,q]of[[-5,-18],[4,-21],[7,-14]])el(a+p,b+q,2,2,'#fff')}
@@ -751,66 +757,114 @@ function cakeCastle(a,b){const t=prev/1000;for(const[w,h,y,c]of[[96,30,0,'#ffd1d
 function trophy(a,b){const t=prev/1000;el(a,b-40,34+Math.sin(t*3)*3,34+Math.sin(t*3)*3,'rgba(255,215,90,.35)');rr(a-16,b-6,32,10,3,'#8a5a2b',INK,1.6);rr(a-5,b-20,10,14,2,'#e0a417',INK,1.4);
   shape(`M${a-20} ${b-60} L${a+20} ${b-60} Q${a+18} ${b-24} ${a} ${b-20} Q${a-18} ${b-24} ${a-20} ${b-60}Z`,grad(b-60,b-20,'#ffe27a','#e0a417'),INK,2);for(const d of[-1,1])shape(`M${a+d*19} ${b-54} Q${a+d*32} ${b-52} ${a+d*18} ${b-36}`,null,INK,2.5);star(a,b-44,8,true)}
 function firework(a,b,k){const t=prev/1000,q=((t*.45+hsh(k))%1);if(q>.6)return;const r=q/.6*34;x.save();x.globalAlpha=1-q/.6;for(let i=0;i<10;i++){const g2=i*.628;el(a+Math.cos(g2)*r,b+Math.sin(g2)*r,2.4,2.4,['#ff6b62','#ffd23a','#7cd6ff','#c98bff'][k%4])}x.restore()}
-function river(y,c1,c2,label){const L=V.x0-2,R=V.x1+2,t=prev/1000;x.beginPath();x.moveTo(L,y-16);for(let q=L;q<=R;q+=10)x.lineTo(q,y-16+Math.sin(q/30+t)*4);for(let q=R;q>=L;q-=10)x.lineTo(q,y+16+Math.sin(q/34+t+1)*4);x.closePath();x.fillStyle=grad(y-18,y+18,c1,c2);x.fill();x.strokeStyle='rgba(90,46,28,.5)';x.lineWidth=2;x.stroke();
-  for(let q=L+10;q<R;q+=46)curve(q,y+Math.sin(q+t*2)*3,q+10,y-5,q+20,y,'rgba(255,255,255,.55)',2)}
-function bridge(a,y,kind){rr(a-26,y-22,52,44,6,kind==='candy'?'#fff':'#c9905a',INK,2);for(let k=-18;k<=18;k+=9)line([a+k,y-22,a+k,y+22],kind==='candy'?'#e8454f':'rgba(90,46,28,.45)',kind==='candy'?3:1.5);for(const d of[-1,1])line([a+d*28,y-24,a+d*28,y+24],'#8a5a2b',4)}
-// scenery: landmark at a level (drawn beside the road), and smaller fillers elsewhere
-const LANDMARKS={3:'diner',9:'lollies',18:'clock',22:'cloche',26:'pond',33:'windmills',37:'cloche',42:'lighthouse',47:'truck',51:'picnic',57:'fountain',59:'birdhouse',64:'icemtn',67:'waffle',71:'icemtn2',80:'cake',88:'balloons',95:'cake',100:'trophy'};
-function landmark(kind,a,b,n){x.save();x.translate(a,b);x.scale(1.25,1.25);x.translate(-a,-b);
-  if(kind==='diner')diner(a,b);else if(kind==='clock')clockTower(a,b);else if(kind==='cloche')clocheHill(a,b);else if(kind==='pond')pond(a,b);
-  else if(kind==='windmills'){windmill(a-26,b,0);windmill(a+26,b+8,1)}else if(kind==='lighthouse'){bay(a,b+8,70);lighthouse(a+28,b-6)}else if(kind==='truck')truckM(a,b);else if(kind==='picnic')picnic(a,b);
-  else if(kind==='fountain')fountain(a,b);else if(kind==='birdhouse')birdhouse(a,b);else if(kind==='icemtn')iceMountain(a,b,'#ffc2d8','#f07d9f');else if(kind==='icemtn2')iceMountain(a,b,'#b9f0d5','#6fcfa2');
+// --- lush props ---
+function palm(a,b,s,lean){const t=prev/1000,sw=Math.sin(t*1.3+a)*.04;x.save();x.translate(a,b);x.scale(s,s);
+  x.beginPath();x.moveTo(-4,0);x.quadraticCurveTo(lean*10,-30,lean*18,-58);x.lineTo(lean*18+6,-58);x.quadraticCurveTo(lean*10+6,-30,4,0);x.closePath();x.fillStyle=grad(-58,0,'#c9925a','#8a5a2b');x.fill();x.strokeStyle=INK;x.lineWidth=1.6;x.stroke();
+  for(let y=-8;y>-56;y-=8)curve(-3+lean*(-y)*.3,y,lean*(-y)*.3,y-2,4+lean*(-y)*.3,y,'rgba(90,46,28,.45)',1.2);
+  x.translate(lean*21,-60);x.rotate(sw);for(let k=0;k<7;k++){const q=-Math.PI*.95+k*Math.PI*.32,len=30+(k%2)*6,ex=Math.cos(q)*len,ey=Math.sin(q)*len*.6+10;
+    shape(`M0 0 Q${ex*.5} ${ey*.5-14} ${ex} ${ey} Q${ex*.55} ${ey*.5-4} 0 0Z`,k%2?'#4fb83a':'#6fd04f',INK,1.4);curve(0,0,ex*.5,ey*.5-9,ex*.9,ey*.95,'rgba(255,255,255,.35)',1.2)}
+  for(const[p,q]of[[-3,4],[3,5]])el(p,q,3.6,3.6,'#8a5a2b',INK,1);x.restore()}
+function bush(a,b,s,c1,c2){x.save();x.translate(a,b);x.scale(s,s);for(const[p,q,r]of[[-14,0,12],[14,1,12],[0,-6,15],[-6,4,11],[8,5,11]])el(p,q,r,r*.85,radial(p-4,q-6,r*1.4,c1,c2),INK,1.4);
+  for(const[p,q]of[[-6,-12],[6,-8],[-14,-4]])el(p,q,3,2,'rgba(255,255,255,.45)');x.restore()}
+function candyCane(a,b,s){x.save();x.translate(a,b);x.scale(s,s);x.beginPath();x.moveTo(0,0);x.lineTo(0,-30);x.arc(7,-30,7,Math.PI,0);x.strokeStyle=INK;x.lineWidth=8;x.lineCap='round';x.stroke();x.strokeStyle='#fff';x.lineWidth=5.5;x.stroke();
+  x.setLineDash([4,4]);x.strokeStyle='#e8454f';x.stroke();x.setLineDash([]);x.restore()}
+function cupcakeBush(a,b,s,c){x.save();x.translate(a,b);x.scale(s,s);shape('M-12 0 L12 0 L15 -16 L-15 -16Z','#f2c27a',INK,1.5);for(let k=-10;k<=10;k+=5)line([k,-15,k*.85,-1],'rgba(140,80,30,.4)',1);
+  for(const[p,q,r]of[[-9,-20,8],[9,-20,8],[0,-26,10]])el(p,q,r,r*.8,c,INK,1.4);el(0,-36,3.5,3.5,'#e5303f',INK,1);for(const[p,q,cc]of[[-6,-24,'#7cd6ff'],[5,-27,'#ffd23a'],[1,-20,'#9be27a']])rr(p-2,q-.7,4,1.4,.7,cc);x.restore()}
+function rock(a,b,s){x.save();x.translate(a,b);x.scale(s,s);shape('M-16 4 L-12 -8 L-2 -14 L10 -10 L16 2 L8 8 L-10 8Z',grad(-14,8,'#b9b0a6','#7d746a'),INK,1.6);shape('M-12 -8 L-2 -14 L10 -10 L2 -4Z','rgba(255,255,255,.3)');x.restore()}
+function sailboat(a,b,s,flag){const t=prev/1000,bob=Math.sin(t*1.8+a)*2;x.save();x.translate(a,b+bob);x.scale(s,s);el(0,8,30,6,'rgba(255,255,255,.5)');
+  shape('M-26 0 L26 0 L18 12 L-18 12Z',grad(0,12,'#c96a3a','#8a4a22'),INK,2);line([0,0,0,-44],INK,2.4);shape('M2 -42 L2 -6 L26 -6Z','#fff',INK,1.6);shape('M-2 -40 L-2 -8 L-20 -8Z','#fff4dc',INK,1.6);
+  shape('M0 -44 L14 -40 L0 -36Z',flag||'#e8454f',INK,1);x.restore()}
+function waterfall(a,top,bot,c){const t=prev/1000;x.save();rr(a-13,top,26,bot-top,8,grad(top,bot,c||'#e0f8ff','#6cc6ee'),INK,1.8);x.beginPath();x.rect(a-12,top,24,bot-top);x.clip();
+  for(let k=0;k<6;k++){const y=top+((t*90+k*(bot-top)/6)%(bot-top));line([a-4,y,a-4,y+10],'rgba(255,255,255,.8)',2);line([a+3,y+6,a+3,y+14],'rgba(255,255,255,.6)',1.6)}x.restore();
+  el(a,bot+2,22,7,'rgba(255,255,255,.75)');for(let k=0;k<6;k++){const q=(t*1.5+k/6)%1;el(a-16+k*6.5,bot-q*12,3+q*4,2+q*3,'rgba(255,255,255,'+(1-q)+')')}}
+function islet(a,b,s){x.save();x.translate(a,b);x.scale(s,s);el(0,6,26,9,'rgba(255,255,255,.35)');el(0,4,20,7,'#e9d29a',INK,1.4);rock(-4,0,.8);x.restore()}
+// --- islands ---
+function blob(cx,cy,rx,ry,seed,dy,sc){const P=[];for(let i=0;i<48;i++){const q=i/48*Math.PI*2,r=1+.07*Math.sin(3*q+seed)+.05*Math.sin(5*q+seed*2)+.03*Math.sin(9*q+seed*3);P.push([cx+Math.cos(q)*rx*r*(sc||1),cy+Math.sin(q)*ry*r*(sc||1)+(dy||0)])}
+  x.beginPath();P.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath();return P}
+function island(k,sy){const n0=k*PER+1,n1=n0+PER-1,z=zoneOf(n0),y0=sy(nodeY(n1))-58,y1=sy(nodeY(n0))+58,cx=200+(k%2?-6:6),cy=(y0+y1)/2,rx=150+hsh(k*7)*18,ry=(y1-y0)/2,seed=k*1.7,D=48,t=prev/1000;
+  // shallow water, foam and the island's reflection
+  blob(cx,cy,rx,ry,seed,D+10,1.1);x.fillStyle='rgba(160,240,255,.55)';x.fill();
+  blob(cx,cy,rx,ry,seed,D+6,1.04);x.strokeStyle='rgba(255,255,255,.85)';x.lineWidth=3;x.setLineDash([12,8]);x.lineDashOffset=-t*12;x.stroke();x.setLineDash([]);
+  // the cliff: stacked layers (cake sponge and cream, or rock), each a little lower and darker
+  const C=z[3];for(let i=0;i<4;i++){blob(cx,cy,rx,ry,seed,D*(4-i)/4);x.fillStyle=C[i];x.fill();x.strokeStyle=INK;x.lineWidth=2;x.stroke()}
+  if(z[4]==='waffle'){x.save();blob(cx,cy,rx,ry,seed,D);x.clip();for(let q=-rx;q<rx;q+=14)line([cx+q,cy,cx+q+10,cy+ry+D],'rgba(120,70,20,.35)',1.4);x.restore()}
+  if(z[4]==='park'){x.save();blob(cx,cy,rx,ry,seed,D);x.clip();for(let i=0;i<26;i++){const q=Math.PI*.1+i/26*Math.PI*.8,ex=cx+Math.cos(q)*rx,ey=cy+Math.sin(q)*ry;line([ex,ey+6,ex+(hsh(i+k)-.5)*8,ey+D-4],'rgba(60,40,20,.35)',1.6)}x.restore()}
+  // frosting or grass on top, with drips over the edge
+  const P=blob(cx,cy,rx,ry,seed,0);x.fillStyle=radial(cx-40,cy-ry*.4,Math.max(rx,ry)*1.2,z[2][0],z[2][1]);x.fill();x.strokeStyle=INK;x.lineWidth=2.4;x.stroke();
+  if(z[4]!=='park')for(let i=4;i<24;i+=2){const p=P[i],len=8+hsh(i+k*3)*16;shape(`M${p[0]-5} ${p[1]-2} Q${p[0]-5} ${p[1]+len} ${p[0]} ${p[1]+len} Q${p[0]+5} ${p[1]+len} ${p[0]+5} ${p[1]-2}Z`,z[2][1],INK,1.2)}
+  else for(let i=3;i<25;i+=1){const p=P[i];shape(`M${p[0]-4} ${p[1]-1} L${p[0]} ${p[1]+5+hsh(i+k)*5} L${p[0]+4} ${p[1]-1}Z`,z[2][1])}
+  blob(cx,cy,rx*.94,ry*.92,seed,-3);x.strokeStyle='rgba(255,255,255,.45)';x.lineWidth=3;x.stroke();
+  x.save();blob(cx,cy,rx,ry,seed,0);x.clip();
+  for(let i=0;i<7;i++){const a=cx+(hsh(i*7+k)-.5)*rx*1.4,b=cy+(hsh(i*11+k)-.5)*ry*1.5,r=26+hsh(i+k*5)*34;
+    if(z[4]==='park'){el(a,b,r,r*.55,i%2?'rgba(255,255,255,.18)':'rgba(30,90,20,.14)')}
+    else{x.beginPath();for(let q=0;q<4.5*Math.PI;q+=.3){const rr2=r*.12+q*r*.06;x.lineTo(a+Math.cos(q)*rr2,b+Math.sin(q)*rr2*.6)}x.strokeStyle='rgba(255,255,255,.4)';x.lineWidth=3;x.stroke()}}
+  x.restore();
+  for(let i=0;i<14;i++){const a=cx+(hsh(i*3+k)-.5)*rx*1.5,b=cy+(hsh(i*5+k)-.5)*ry*1.5;if(z[4]==='park')line([a,b,a-2,b-5,a+1,b-1,a+3,b-6],'rgba(40,110,30,.5)',1.4);else el(a,b,2,1.4,['#ff6b62','#7cd6ff','#ffd23a','#9be27a'][i%4])}
+  return{cx,cy,rx,ry,D,y0,y1}}
+// path across an island
+function islePath(k,sy){const pts=[];for(let j=0;j<PER;j++){const n=k*PER+1+j;pts.push([nodeX(n),sy(nodeY(n))])}
+  const road=(w,c,dash)=>{x.beginPath();pts.forEach((p,i)=>{if(!i)x.moveTo(p[0],p[1]);else{const q=pts[i-1];x.quadraticCurveTo(q[0],q[1],(q[0]+p[0])/2,(q[1]+p[1])/2)}});x.lineTo(...pts[pts.length-1]);x.strokeStyle=c;x.lineWidth=w;x.lineCap='round';x.lineJoin='round';x.setLineDash(dash||[]);x.stroke();x.setLineDash([])};
+  road(30,'rgba(90,46,28,.35)');road(24,'#f0d9a8');road(16,'#f7e6c0');road(3,'rgba(160,110,60,.35)',[3,9])}
+function ropeBridge(a0,b0,a1,b1){const t=prev/1000,n=9;for(let s of[-12,12]){x.beginPath();x.moveTo(a0+s,b0);x.quadraticCurveTo((a0+a1)/2+s,(b0+b1)/2+10,a1+s,b1);x.strokeStyle='#6b3a20';x.lineWidth=2.5;x.stroke()}
+  for(let i=0;i<=n;i++){const u=i/n,ax=a0+(a1-a0)*u,ay=b0+(b1-b0)*u+Math.sin(u*Math.PI)*10;x.save();x.translate(ax,ay);x.rotate(Math.atan2(b1-b0,a1-a0)+Math.PI/2);rr(-13,-3.5,26,7,2,i%2?'#c9905a':'#b47a46',INK,1.3);x.restore()}
+  for(const[p,q]of[[a0,b0],[a1,b1]])for(const s of[-14,14])rr(p+s-3,q-14,6,18,2,'#8a5a2b',INK,1.3)}
+// --- the stops: chunky coin buttons ---
+function coin(a,b,r,c1,c2,side){el(a+3,b+r*.55+6,r*1.05,r*.38,'rgba(0,50,80,.28)');el(a,b+7,r,r*.84,side,INK,2.6);el(a,b,r,r*.84,radial(a-r*.3,b-r*.4,r*1.5,c1,c2),INK,2.6);
+  el(a,b,r*.78,r*.64,null);x.save();x.beginPath();x.ellipse(a,b,r*.8,r*.66,0,0,7);x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=2;x.stroke();x.restore();el(a-r*.32,b-r*.38,r*.38,r*.16,'rgba(255,255,255,.6)',null,0,-.3)}
+function stop(n,a,b){const t=prev/1000;
+  if(n===reached){el(a,b+3,40+Math.sin(t*4)*3,34+Math.sin(t*4)*3,'rgba(255,255,140,.45)');coin(a,b,28,'#c8ff8a','#4fb83a','#2f7a22');text(String(n),a,b-1,21,'#fff',0,'#1f5a14');
+    // the little chef cheering on her current level
+    const c=a+(a<200?46:-46),d=b-22+Math.sin(t*3)*3;el(c,d+22,14,11,'#fff',INK,1.8);el(c,d,12,12,'#fbcba5',INK,1.8);shape(`M${c-12} ${d-2} C${c-13} ${d-14} ${c+13} ${d-14} ${c+12} ${d-2} C${c+6} ${d-6} ${c-6} ${d-6} ${c-12} ${d-2}Z`,'#7a4327',INK,1.3);
+    shape(`M${c-10} ${d-9} C${c-18} ${d-12} ${c-16} ${d-24} ${c-7} ${d-21} C${c-5} ${d-30} ${c+5} ${d-30} ${c+7} ${d-21} C${c+16} ${d-24} ${c+18} ${d-12} ${c+10} ${d-9}Z`,'#fff',INK,1.6);
+    for(const e of[-4,4])el(c+e,d+1,1.6,2,'#4a2416');shape(`M${c-4} ${d+5} Q${c} ${d+11} ${c+4} ${d+5}Z`,'#c4485a',INK,1);el(c+9*(a<200?-1:1),d+12+Math.sin(t*6)*4,4,4,'#fbcba5',INK,1.4);
+    rr(a-24,b+30,48,16,8,'#fff4dc',INK,1.6);text('PLAY',a,b+38,10,'#2f7a22');return}
+  if(n<reached){coin(a,b,24,'#ffe88a','#f0a020','#b86b10');text(String(n),a,b-1,18,'#fff',0,'#8a4a08');const s=best[n]||0;for(let k=0;k<3;k++)star(a-17+k*17,b-26-(k===1?5:0),8,k<s);return}
+  coin(a,b,22,'#e9e6e1','#a9a39b','#77716a');rr(a-6,b-3,12,10,2,'#6d665c');shape(`M${a-4} ${b-3} v-3 a4 4 0 0 1 8 0 v3`,null,'#6d665c',2.2);text(String(n),a,b+15,9,'#5d574e')}
+// scenery for each island: big landmarks on some, lush fillers on all
+const ISLE_LANDMARK={0:'diner',3:'clock',4:'cloche',6:'windmills',8:'lighthouse',9:'truck',10:'picnic',11:'fountain',12:'icemtn',13:'waffle',14:'icemtn2',15:'cake',17:'balloons',18:'cake',19:'trophy'};
+function landmark(kind,a,b,n){x.save();x.translate(a,b);x.scale(1.15,1.15);x.translate(-a,-b);
+  if(kind==='diner')diner(a,b);else if(kind==='clock')clockTower(a,b);else if(kind==='cloche')clocheHill(a,b);
+  else if(kind==='windmills'){windmill(a-22,b,0);windmill(a+22,b+8,1)}else if(kind==='lighthouse')lighthouse(a,b);else if(kind==='truck')truckM(a,b);else if(kind==='picnic')picnic(a,b);
+  else if(kind==='fountain')fountain(a,b);else if(kind==='icemtn')iceMountain(a,b,'#ffc2d8','#f07d9f');else if(kind==='icemtn2')iceMountain(a,b,'#b9f0d5','#6fcfa2');
   else if(kind==='waffle')waffleHouse(a,b);else if(kind==='cake')cakeCastle(a,b);else if(kind==='trophy')trophy(a,b);else if(kind==='balloons'){for(let k=0;k<3;k++)balloonM(a-20+k*20,b-40+Math.sin(prev/600+k)*4-k%2*10,['#ff6b62','#ffd23a','#7cd6ff'][k])}
-  else if(kind==='lollies'){lolly(a-18,b,'#ff6b9a');lolly(a+12,b+6,'#7cd6ff')}
   x.restore()}
-function filler(z,a,b,n){const k=Math.floor(hsh(n)*3);
-  if(z==='diner')(k?lolly(a,b,['#ff6b9a','#ffd23a'][k-1]):mushroom(a,b,'#e8454f'));else if(z==='challenge'||z==='double')mushroom(a,b,['#8c55c4','#e8454f','#4b86c9'][k]);
-  else if(z==='boost')flower(a,b,['#ff7a6b','#ffd23a','#c98bff'][k]);else if(z==='truck'||z==='birds')(k?tree(a,b,['#7cc06a','#5fb25a'][k-1]):flower(a,b,'#ff7a6b'));
-  else if(z==='ice')lolly(a,b,['#ffb3c7','#b9f0d5','#ffd23a'][k]);else balloonM(a,b-20+Math.sin(prev/700+n)*4,['#ff6b62','#ffd23a','#c98bff'][k])}
-// the stops along the road
-function cookieStop(a,b,n,s){el(a,b+5,26,25,'rgba(60,25,5,.25)');el(a,b,25,25,radial(a-6,b-6,28,'#f9d79a','#e8b066','#c98a3a'),INK,2.4);
-  for(let k=0;k<6;k++){const q=hsh(n*7+k)*6.28,r=10+hsh(n+k)*9;el(a+Math.cos(q)*r,b+Math.sin(q)*r,2.6,2.2,'#6b3a20')}el(a,b,13,11,'#fff8ea',INK,1.4);text(String(n),a,b,15,INK);
-  for(let k=0;k<3;k++)star(a-14+k*14,b-29-(k===1?4:0),7,k<s)}
-function clocheStop(a,b,n){el(a,b+6,26,7,'rgba(60,25,5,.25)');el(a,b+4,27,7,'#c9d2dc',INK,1.6);shape(`M${a-24} ${b+4} C${a-24} ${b-30} ${a+24} ${b-30} ${a+24} ${b+4}Z`,radial(a-6,b-12,28,'#ffffff','#dfe5ec','#9aa6b4'),INK,2);
-  el(a,b-23,4.5,3.5,'#9aa6b4',INK,1.3);curve(a-15,b-6,a-13,b-16,a-5,b-20,'rgba(255,255,255,.9)',2.2);text(String(n),a,b-6,13,'#6d7787')}
-function chefStop(a,b,n){const t=prev/1000,bob=Math.sin(t*3)*3;el(a,b,44+Math.sin(t*4)*3,40+Math.sin(t*4)*3,'rgba(255,214,90,.3)');el(a,b+6,32,9,'rgba(60,25,5,.3)');
-  el(a,b,32,29,radial(a-8,b-8,34,'#ffffff','#f3f6fb','#c3d0e2'),INK,2.6);el(a,b,22,20,'#ffe08a',INK,1.6);text(String(n),a,b,20,INK);
-  // the little chef cheering beside her current level
-  const c=a+(a<200?44:-44),d=b-14+bob;el(c,d+20,13,10,'#fff',INK,1.8);el(c,d,12,12,'#fbcba5',INK,1.8);shape(`M${c-12} ${d-2} C${c-13} ${d-14} ${c+13} ${d-14} ${c+12} ${d-2} C${c+6} ${d-6} ${c-6} ${d-6} ${c-12} ${d-2}Z`,'#7a4327',INK,1.3);
-  shape(`M${c-10} ${d-9} C${c-18} ${d-12} ${c-16} ${d-24} ${c-7} ${d-21} C${c-5} ${d-30} ${c+5} ${d-30} ${c+7} ${d-21} C${c+16} ${d-24} ${c+18} ${d-12} ${c+10} ${d-9}Z`,'#fff',INK,1.6);
-  for(const e of[-4,4])el(c+e,d+1,1.6,2,'#4a2416');curve(c-3,d+5,c,d+8,c+3,d+5,'#b8404f',1.6);el(c+8*(a<200?-1:1),d+14+Math.sin(t*6)*3,4,4,'#fbcba5',INK,1.4)}
+function flora(z,a,b,i){const k=Math.floor(hsh(i)*4);el(a+3,b+3,15,5,'rgba(40,20,5,.18)');
+  if(z[4]==='park'){if(k<2)palm(a,b,.8+hsh(i+1)*.3,hsh(i+2)>.5?1:-1);else if(k===2)bush(a,b,.9,'#9be36a','#3f9a2c');else{rock(a,b,.9);flower(a+14,b+2,'#ff7a6b')}}
+  else if(z[4]==='waffle'){if(k<2)cupcakeBush(a,b,.9,['#ffb3c7','#b9f0d5'][k]);else if(k===2)lolly(a,b,'#ffb3c7');else candyCane(a,b,.9)}
+  else{if(k===0)lolly(a,b,['#ff6b9a','#ffd23a','#7cd6ff'][i%3]);else if(k===1)candyCane(a,b,.9);else if(k===2)cupcakeBush(a,b,.85,['#ffd1de','#d9c4ff','#fff1dc'][i%3]);else bush(a,b,.75,'#ffd1de','#f07d9f')}}
 function map(){
-  const L=V.x0-2,R=V.x1+2,T=V.y0-2,B=V.y1+2,sy=y=>y-mapScroll,top=mapTop();
-  // sky-to-land colours blend from one area into the next
-  const g2=x.createLinearGradient(0,T,0,B);for(let k=0;k<=8;k++){const y=T+(B-T)*k/8,yy=y+mapScroll,n=top-(yy-230)/STEP,z=zoneOf(Math.max(1,Math.min(top,Math.round(n))));g2.addColorStop(k/8,z[2])}
-  x.fillStyle=g2;x.fillRect(L,T,R-L,B-T);
-  // far clouds drift slower than the land
-  for(let k=0;k<40;k++){const wy=k*260,y=wy-mapScroll*.55%(260*40);const yy=((y%10400)+10400)%10400-200;if(yy<T-60||yy>B+60)continue;cloudM((hsh(k)*460-30+prev/60*(.3+hsh(k+9)*.4))%480-40,yy,.6+hsh(k*3)*.5)}
-  // rolling hills along both edges
-  for(let n=1;n<=top;n++){if(n%3)continue;const y=sy(nodeY(n));if(y<T-120||y>B+120)continue;const z=zoneOf(n),d=(n/3)%2?-1:1;x.save();x.globalAlpha=.75;mHill(d<0?L-20+hsh(n)*40:R+20-hsh(n+3)*40,y+40+hsh(n*7)*30,90+hsh(n*5)*60,40+hsh(n*2)*40,z[3]);x.restore()}
-  // rivers with bridges at three borders
-  for(const[n,c1,c2,kind]of[[15,'#ffc6d6','#f59ab6','candy'],[45,'#9fdcff','#5fb0e0','wood'],[61,'#a8643a','#6b3a1f','wood']]){const y=sy(nodeY(n)+STEP/2);if(y<T-40||y>B+40)continue;river(y,c1,c2)}
-  // the cobblestone road
-  const pts=[];for(let n=1;n<=top;n++){const y=sy(nodeY(n));if(y>T-STEP*2&&y<B+STEP*2)pts.push([nodeX(n),y,n])}
-  const road=(w,c,dash)=>{x.beginPath();pts.forEach((p,i)=>{if(!i)x.moveTo(p[0],p[1]);else{const q=pts[i-1];x.quadraticCurveTo(q[0],q[1],(q[0]+p[0])/2,(q[1]+p[1])/2)}});if(pts.length)x.lineTo(pts[pts.length-1][0],pts[pts.length-1][1]);
-    x.strokeStyle=c;x.lineWidth=w;x.lineCap='round';x.lineJoin='round';x.setLineDash(dash||[]);x.stroke();x.setLineDash([])};
-  road(40,'rgba(60,25,5,.18)');road(36,'#6b3a20');road(30,'#f2dfba');road(22,'#ead2a4');road(5,'rgba(255,255,255,.7)',[2,14]);
-  for(let i=1;i<pts.length;i++){const p=pts[i-1],q=pts[i];for(let k=1;k<4;k++){const u=k/4,a=p[0]+(q[0]-p[0])*u,b=p[1]+(q[1]-p[1])*u;el(a+(hsh(p[2]*5+k)-.5)*16,b,3,2,'rgba(160,110,60,.35)')}}
-  for(const[n,kind]of[[15,'candy'],[45,'wood'],[61,'wood']]){const y=sy(nodeY(n)+STEP/2);if(y>T-40&&y<B+40)bridge(nodeX(n)*.5+nodeX(n-1)*.5,y,kind)}
-  // scenery beside the road
-  for(let n=1;n<=top;n++){const y=sy(nodeY(n));if(y<T-120||y>B+120)continue;const s2=sideOf(n),a=200+s2*120,lm=LANDMARKS[n];
-    if(lm)landmark(lm,a+s2*8,y+10,n);else{filler(zoneOf(n)[4],a+s2*(hsh(n)*30),y+14,n);if(hsh(n*9)>.5)filler(zoneOf(n)[4],200-s2*(150+hsh(n*4)*20),y-20,n+100)}
-    if(n>=88&&n%3===0)firework(a,y-60,n);
-    if(n>=55&&n<61&&n%2===0)gull(200-s2*130+Math.sin(prev/900+n)*30,y-40+Math.cos(prev/700+n)*8,.8,prev/80+n,Math.cos(prev/900+n)>0?1:-1)}
-  // a start arch below level 1
-  {const y=sy(nodeY(1))+64;if(y<B+60){const a=nodeX(1);for(const d of[-1,1])line([a+d*40,y+20,a+d*40,y-26],'#8a5a2b',5);shape(`M${a-48} ${y-24} Q${a} ${y-50} ${a+48} ${y-24} L${a+48} ${y-8} Q${a} ${y-34} ${a-48} ${y-8}Z`,'#e8454f',INK,2);text('START',a,y-22,13,'#fff')}}
+  const L=V.x0-2,R=V.x1+2,T=V.y0-2,B=V.y1+2,sy=y=>y-mapScroll,top=mapTop(),t=prev/1000;
+  // the soda sea
+  x.fillStyle=grad(T,B,'#5fd3f0','#2fa6d8');x.fillRect(L,T,R-L,B-T);
+  for(let i=0;i<34;i++){const a=L+((hsh(i)*(R-L)+t*8*(i%2?1:-1))%(R-L)+(R-L))%(R-L),b=T+(((hsh(i*3)*1400-mapScroll*.9)%1400)+1400)%1400-200;if(b<T-10||b>B+10)continue;
+    curve(a-12,b,a-4,b-4,a+4,b,'rgba(255,255,255,.55)',2);curve(a+2,b+3,a+8,b,a+14,b+3,'rgba(255,255,255,.35)',1.6)}
+  for(let i=0;i<10;i++){const b=(((hsh(i*11)*2600-mapScroll)%2600)+2600)%2600-300;if(b<T-40||b>B+40)continue;const a=hsh(i*7)<.5?L+20+hsh(i)*20:R-20-hsh(i)*20;islet(a,b,.7+hsh(i*2)*.5)}
+  {const b=(((900-mapScroll*.97)%3400)+3400)%3400-300;if(b>T-60&&b<B+60)sailboat(R-40+Math.sin(t*.3)*20,b,.9,'#ffd23a')}
+  const k0=Math.max(0,isle(Math.min(top,Math.max(1,Math.round(top-(mapScroll+B-250)/STEP))))-1);
+  // islands, back (top) to front (bottom) so nearer cliffs overlap farther ones
+  const ks=[];for(let k=isle(top);k>=0;k--){const yA=sy(nodeY(k*PER+PER))-110,yB=sy(nodeY(k*PER+1))+130;if(yB<T||yA>B)continue;ks.push(k)}
+  const info={};for(const k of ks){info[k]=island(k,sy)}
+  // waterfalls off some islands
+  for(const k of ks){if(k%3!==1)continue;const I=info[k],q=k%2?2.25:.9,a=I.cx+Math.cos(q)*I.rx*.92,y=I.cy+Math.sin(q)*I.ry*.92;waterfall(a,y-14,y+I.D+16,zoneOf(k*PER+1)[4]==='cake'?'#ffe3ee':'#bfeeff')}
+  // bridges between islands
+  for(const k of ks){const n=k*PER+PER;if(n>=top)continue;const a0=nodeX(n),b0=sy(nodeY(n)),a1=nodeX(n+1),b1=sy(nodeY(n+1));ropeBridge(a0,b0-26,a1,b1+26)}
+  for(const k of ks)islePath(k,sy);
+  // scenery on each island (left and right of the path), landmarks, fireworks near the end
+  for(const k of ks){const I=info[k],z=zoneOf(k*PER+1),lm=ISLE_LANDMARK[k];
+    for(let j=0;j<PER;j++){const n=k*PER+1+j,a=nodeX(n),b=sy(nodeY(n)),d=a<200?1:-1;
+      if(lm&&j===2){landmark(lm,200+d*112,b+18,n);continue}
+      const cl=v=>Math.max(I.cx-I.rx+28,Math.min(I.cx+I.rx-28,v));
+      flora(z,cl(a+d*(74+hsh(n)*24)),b+18,n);flora(z,cl(a+d*(118+hsh(n+7)*14)),b-22,n+300);if(hsh(n*3)>.3)flora(z,cl(a-d*(64+hsh(n+2)*20)),b-32,n+500)}
+    if(k>=17)for(let i=0;i<3;i++)firework(I.cx-110+i*110,I.y0-40,k*3+i)}
+  // a dock and START boat below level 1
+  {const b=sy(nodeY(1))+120;if(b<B+80){rr(150,b-30,100,18,4,'#c9905a',INK,1.8);for(const q of[156,180,204,228])rr(q,b-12,6,24,2,'#8a5a2b',INK,1.2);sailboat(120,b+10,1,'#e8454f');rr(162,b-58,76,22,8,'#e8454f',INK,2);text('START',200,b-47,13,'#fff')}}
   // signposts where each area begins
-  ZONES.forEach(z=>{const y=sy(nodeY(z[0]))-40;if(y<T-40||y>B+40)return;const a=200-sideOf(z[0])*112;line([a,y+6,a,y+36],'#8a5a2b',4);
-    shape(`M${a-66} ${y-14} L${a+58} ${y-14} L${a+68} ${y} L${a+58} ${y+14} L${a-66} ${y+14}Z`,'#fff4dc',INK,2);text(z[1],a-2,y+1,13,INK)});
+  ZONES.forEach(z=>{const n=z[0];if(n>top)return;const k=isle(n),y=sy(nodeY(n))+36,a=nodeX(n)<200?nodeX(n)+92:nodeX(n)-92;if(y<T-40||y>B+40)return;
+    line([a,y+4,a,y+30],'#8a5a2b',4);shape(`M${a-62} ${y-13} L${a+54} ${y-13} L${a+64} ${y} L${a+54} ${y+13} L${a-62} ${y+13}Z`,'#fff4dc',INK,2);text(z[1],a-2,y+1,12,INK)});
   // the stops
-  for(let n=1;n<=top;n++){const a=nodeX(n),b=sy(nodeY(n));if(b<T-50||b>B+50)continue;if(n===reached)chefStop(a,b,n);else if(n<reached)cookieStop(a,b,n,best[n]||0);else clocheStop(a,b,n)}
-  // sparkles twinkling over the land
-  for(let k=0;k<14;k++){const q=(prev/1400+hsh(k))%1,a=L+hsh(k*5)*(R-L),b=T+hsh(k*7)*(B-T);if(q<.5){x.save();x.globalAlpha=Math.sin(q*2*Math.PI)*.9;star(a,b,3+hsh(k)*3,true);x.restore()}}
+  for(let n=1;n<=top;n++){const a=nodeX(n),b=sy(nodeY(n));if(b<T-50||b>B+60)continue;stop(n,a,b)}
+  // drifting clouds above everything
+  for(let i=0;i<8;i++){const b=(((hsh(i*13)*3000-mapScroll*1.25)%3000)+3000)%3000-300;if(b<T-60||b>B+60)continue;x.save();x.globalAlpha=.7;cloudM(((hsh(i)*500+t*10*(.5+hsh(i+4)))%560)-80,b,.9+hsh(i*5)*.5);x.restore()}
   // header: a ribbon banner, stars and the current area
   rr(V.x0-4,V.y0-4,V.x1-V.x0+8,132-(V.y0-4),0,grad(V.y0,132,'#1d5254','#163f41'));line([V.x0,133,V.x1,133],'rgba(0,0,0,.25)',3);
   shape('M70 34 L330 34 L344 52 L330 70 L70 70 L56 52Z','#e8454f',INK,2.5);for(const d of[-1,1])shape(`M${200+d*130} 40 L${200+d*156} 40 L${200+d*146} 52 L${200+d*156} 64 L${200+d*130} 64Z`,'#b8232f',INK,2);
