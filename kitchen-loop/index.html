@@ -153,7 +153,7 @@ function rushTake(g,t){ // during Pantry rush: take one piece of t from wherever
   g.idle=0;return bi}
 // birds (food truck levels): a dish on the belt for BIRD_AGE steps draws a gull; after BIRD_WARN steps it snatches the dish,
 // whose ingredients are dropped back at the front of the longest lane, blocking it until sent again. The next bird can come BIRD_GAP steps later.
-const BIRD_FROM=45,BIRD_AGE=70,BIRD_WARN=18,BIRD_GAP=40;
+const BIRD_FROM=55,BIRD_AGE=70,BIRD_WARN=18,BIRD_GAP=40;
 function restock(g,t){for(const u of t===DOG?[SAUSAGE,BUN]:[t]){const L=g.lanes.filter((l,j)=>!frozen(g,j));(L.length?L:g.lanes).reduce((m,l)=>l.length>m.length?l:m).unshift(u)}}
 function birdTick(g){const B=g.bird;
   if(B.on){B.i=(B.i+1)%SLOTS;if(--B.t>0)return;const t=g.belt[B.i];
@@ -250,7 +250,7 @@ const SFX={tap:()=>tone(520,.1,0,'triangle',.14,260),cook:n=>sizzle(.35+n*.15),d
   win:()=>[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.3,i*.11,'triangle',.16)),freeze:()=>[1568,2093,2637].forEach((f,i)=>tone(f,.25,i*.05,'sine',.07)),thaw:()=>tone(900,.3,0,'triangle',.06,1600),squawk:()=>[880,700,940].forEach((f,i)=>tone(f,.09,i*.08,'sawtooth',.05,f*.7)),cancel:()=>[600,450].forEach((f,i)=>tone(f,.18,i*.12,'triangle',.12,f*.8)),lose:()=>[392,330,262].forEach((f,i)=>tone(f,.35,i*.18,'sawtooth',.07))};
 try{level=Math.max(1,+localStorage.getItem('sushi-level')||1)}catch(e){}
 reached=Math.max(level,1,...Object.keys(best).map(n=>+n+1));
-function start(n){level=n;g=newGame(n);flies=[];drops=[];walked.fill(0);toast=null;snatched=[];birdMsg=0;if(n>=TRUCK_FROM&&!load_('kitchen-truck-seen',false))g.introTruck=true;if(g.earn)g.introEarn=true;acc=0;wasState='play';wasJam=false;try{localStorage.setItem('sushi-level',n)}catch(e){}}
+function start(n){level=n;g=newGame(n);flies=[];drops=[];walked.fill(0);toast=null;snatched=[];birdMsg=0;if(n>=TRUCK_FROM&&!load_('kitchen-truck-seen',false))g.introTruck=true;if(n>=BIRD_FROM&&!load_('kitchen-birds-seen',false))g.introBirds=true;if(g.earn)g.introEarn=true;acc=0;wasState='play';wasJam=false;try{localStorage.setItem('sushi-level',n)}catch(e){}}
 function seatPos(s){const p=path(SEAT[s]/SLOTS);return[p[0]<200?40:360,p[1]<304?100:508]}
 const LOOK=[
  {skin:'#ffd4ae',hair:'#f4bc3c',top:'#2f9c9a',kind:'bun'},
@@ -471,6 +471,7 @@ function draw(f){
   if(screen==='title')panel('Kitchen Loop','Tap a lane to give the chef her','ingredients. She cooks the dishes for','your guests. Don’t jam the belt!','Play');
   else if(screen==='map')map();
   else if(g.introTruck)truckPanel();
+  else if(g.introBirds)birdPanel();
   else if(g.intro)challengePanel();
   else if(g.introEarn)earnIntro();
   else if(g.earn&&g.earn.choose&&g.state==='play')pickPanel();
@@ -519,15 +520,21 @@ function pickPanel(){
   for(const[k,a,b,w,hh]of R){rr(a,b,w,hh,16,'#fff',INK,2);el(a+26,b+hh/2,14,14,'#8c55c4',INK,1.5);x.save();x.translate(a+26,b+hh/2);boostIcon(k);x.restore();
     text(BOOST[k][0],a+50,b+16,16,INK,'left');x.font='600 13px Fredoka,ui-rounded,system-ui,sans-serif';x.fillStyle='#7a4a34';x.textAlign='left';x.fillText(BOOST[k][2],a+50,b+34)}}
 function truckPanel(){
-  dim('rgba(50,22,8,.62)');rr(44,150,312,392,28,'#fff4dc',INK,4);
-  rr(80,128,240,54,18,grad(128,182,'#ffb347','#e8603c'),INK,3);text('Food truck!',200,156,27,'#fff',0,INK);
-  text('Your food truck is open!',200,212,19,INK);
-  food(SAUSAGE,108,256,1);text('+',150,256,24,'#a8683c');food(BUN,192,256,1);text('=',236,256,24,'#a8683c');sushi(DOG,290,254,1.15);
-  const ln=(q,y,c,al,xx)=>{x.font='600 15px Fredoka,ui-rounded,system-ui,sans-serif';x.fillStyle=c||'#7a4a34';x.textAlign=al||'center';x.textBaseline='middle';x.fillText(q,xx||200,y)};
-  ln('Sausages and buns wait on the side',300);ln('board until they have a partner.',322);ln('Then the chef makes a hot dog.',344);
-  line([70,368,330,368],'rgba(168,104,60,.35)',2);
-  gull(92,404,.9,prev/90,1);text('Watch out for birds!',126,392,17,'#b8232f','left');ln('Food left on the belt too',416,null,'left',126);ln('long may get snatched.',436,null,'left',126);
-  button(110,474,180,48,"Let's go",22)}
+  dim('rgba(50,22,8,.62)');rr(44,170,312,318,28,'#fff4dc',INK,4);
+  rr(80,148,240,54,18,grad(148,202,'#ffb347','#e8603c'),INK,3);text('Food truck!',200,176,27,'#fff',0,INK);
+  text('Your food truck is open!',200,232,19,INK);
+  food(SAUSAGE,108,280,1);text('+',150,280,24,'#a8683c');food(BUN,192,280,1);text('=',236,280,24,'#a8683c');sushi(DOG,290,278,1.15);
+  const ln=(q,y)=>{x.font='600 15px Fredoka,ui-rounded,system-ui,sans-serif';x.fillStyle='#7a4a34';x.textAlign='center';x.textBaseline='middle';x.fillText(q,200,y)};
+  ln('Sausages and buns wait on the side',328);ln('board until they have a partner.',350);ln('Then the chef makes a hot dog.',372);
+  button(110,414,180,48,"Let's go",22)}
+function birdPanel(){
+  dim('rgba(50,22,8,.62)');rr(44,170,312,340,28,'#fff4dc',INK,4);
+  rr(80,148,240,54,18,grad(148,202,'#7ec8ef','#3a8fc4'),INK,3);text('Watch out!',200,176,27,'#fff',0,INK);
+  gull(150,250,1.6,prev/90,1);sushi(4,232,262,1);el(232,264,22,16,null,'#e5503f',2.5);el(232,226,8,8,'#fff',INK,1.5);text('!',232,227,13,'#e5503f');
+  const ln=(q,y,c)=>{x.font='600 15px Fredoka,ui-rounded,system-ui,sans-serif';x.fillStyle=c||'#7a4a34';x.textAlign='center';x.textBaseline='middle';x.fillText(q,200,y)};
+  ln('Hungry birds live in the park.',304);ln('Food left on the belt too long glows',328);ln('red, and a bird swoops in to grab it.',350);
+  ln('It drops the food at the front of a lane.',374);ln('Tip: serve it fast, or use Clear belt!',400,'#5d2f93');
+  button(110,438,180,48,'Got it',22)}
 function earnIntro(){ // shown at the start of every level from 41: how boosters are earned, and which ones this level can give
   const P=boostPool(g),top=P.length>4?150:175,h=190+P.length*48;dim('rgba(50,22,8,.62)');rr(44,top,312,h,28,'#fff4dc',INK,4);
   rr(80,top-22,240,54,18,grad(top-22,top+32,'#7cc54a','#4f8a2a'),INK,3);text('Boosters',200,top+6,27,'#fff',0,INK);
@@ -591,7 +598,7 @@ function twistIcon(k,a,b){
   if(k==='ice'){el(a,b,22,22,'#cdeeff',INK,2);snowflake(a,b,12,'#2f7fa6')}
 }
 const TWIST_INFO={
-  dog:{title:'Hot dogs!',long:[],short:['Sausage + bun = hot dog.','Birds snatch food left on the belt!']},
+  dog:{title:'Hot dogs!',long:[],short:['Sausage + bun = hot dog.','They pair up on the side board.'],birds:['Sausage + bun = hot dog.','Birds snatch food left on the belt!']},
   wait:{title:'Impatient guests',long:['Each guest has a little clock.','Serve them before it runs out,','or they cancel and leave.','Every dish refills their clock.','3 guests leave and you lose!'],short:['Guests leave if kept waiting.','3 walk-outs and you lose!']},
   lids:{title:'Covered lanes',long:['Lids hide the back of each lane.','You only see the food at the front,','the food a tap will send.','Plan as you go!'],short:['Lids hide the back of each lane.','You only see the front.']},
   ice:{title:'Frozen lanes',long:['Now and then a lane freezes.','You can\'t tap a frozen lane.','Serve '+MELT+' dishes to melt the ice.','Tip: a lane glows blue before it','freezes. Grab what you need!'],short:['Lanes freeze now and then.','Serve '+MELT+' dishes to melt the ice.']}};
@@ -599,14 +606,14 @@ function challengePanel(){
   dim('rgba(50,22,8,.62)');rr(44,180,312,340,28,'#fff4dc',INK,4);rr(54,190,292,320,20,null,'#e8b968',2);
   rr(80,158,240,54,18,grad(158,212,'#8c55c4','#5d2f93'),INK,3);text('Challenge!',200,187,29,'#fff',0,INK);
   const two=g.twist.length>1,small=(q,y,c)=>{x.font='600 15px Fredoka,ui-rounded,system-ui,sans-serif';x.fillStyle=c||'#7a4a34';x.textAlign='center';x.textBaseline='middle';x.fillText(q,200,y)};
-  if(two)g.twist.forEach((k,i)=>{const y=248+i*104,T=TWIST_INFO[k];twistIcon(k,92,y);text(T.title,126,y,21,INK,'left');T.short.forEach((q,j)=>small(q,y+34+j*22))});
+  if(two)g.twist.forEach((k,i)=>{const y=248+i*104,T=TWIST_INFO[k];twistIcon(k,92,y);text(T.title,126,y,21,INK,'left');(k==='dog'&&g.level>=BIRD_FROM?T.birds:T.short).forEach((q,j)=>small(q,y+34+j*22))});
   else{const k=g.twist[0],T=TWIST_INFO[k];twistIcon(k,92,248);text(T.title,126,248,22,INK,'left');
     T.long.forEach((q,j)=>small(q,290+j*24,/^Tip|freezes\. Grab|lose!$/.test(q)?'#b8232f':null))}
   button(110,450,180,48,'Start',22)}
 function panel(h,a,b,c,btn){dim('rgba(50,22,8,.62)');rr(44,222,312,262,28,'#fff4dc',INK,4);rr(54,232,292,242,20,null,'#e8b968',2);
   rr(80,200,240,54,18,grad(200,254,'#ee5a4f','#b52b29'),INK,3);text(h,200,229,29,'#fff',0,INK);
   [0,1,5].forEach((t,i)=>sushi(t,146+i*54,286,1.25));[a,b,c].forEach((q,i)=>text(q,200,326+i*23,17));button(110,408,180,48,btn,22)}
-const paused=()=>g.introTruck||g.intro||g.introEarn||(g.earn&&g.earn.choose);
+const paused=()=>g.introTruck||g.introBirds||g.intro||g.introEarn||(g.earn&&g.earn.choose);
 function tapLane(i){if(screen!=='game'||g.state!=='play'||paused())return;if(g.rush>0)return;const t=g.lanes[i][0],m=send(g,i);if(m){SFX.tap();SFX.cook(m)}for(let j=0;j<m;j++)drops.push({t,a:44+i*78,k:-j*.25})}
 function booster(k){if(screen!=='game'||paused())return;
   if(({space:addSpace,clear:clearBelt,rush,calm,pick:icePick,peek})[k](g))SFX.boost()}
@@ -622,6 +629,7 @@ function tapAt(a,b){
     if(dot(60,640,28)&&page>0)page--;else if(dot(340,640,28)&&(page+1)*20<reached)page++;else if(dot(367,37,22))toggleSound();
     return}
   if(g.introTruck){g.introTruck=false;save('kitchen-truck-seen',true);SFX.tap();return}
+  if(g.introBirds){g.introBirds=false;save('kitchen-birds-seen',true);SFX.tap();return}
   if(g.intro){g.intro=false;SFX.tap();return}
   if(g.introEarn){g.introEarn=false;SFX.tap();return}
   if(g.earn&&g.earn.choose&&g.state==='play'){for(const[k,l,t,w,h]of pickRows())if(box(l,t,w,h)){pickBoost(g,k);SFX.boost();return}return}
@@ -640,7 +648,7 @@ function toggleSound(){muted=!muted;save('kitchen-muted',muted)}
 cv.addEventListener('pointerdown',e=>{audio();const r=cv.getBoundingClientRect();tapAt((e.clientX-r.left-V.ox)/V.s,(e.clientY-r.top-V.oy)/V.s)});
 addEventListener('keydown',e=>{audio();
   if(e.key>='1'&&e.key<='5')tapLane(e.key-1);
-  else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(screen==='title')openMap();else if(screen==='map')playLevel(Math.min(level,reached));else if(g.introTruck){g.introTruck=false;save('kitchen-truck-seen',true)}else if(g.intro)g.intro=false;else if(g.introEarn)g.introEarn=false;else if(g.state==='won')playLevel(level+1);else if(g.state==='lost')playLevel(level)}
+  else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(screen==='title')openMap();else if(screen==='map')playLevel(Math.min(level,reached));else if(g.introTruck){g.introTruck=false;save('kitchen-truck-seen',true)}else if(g.introBirds){g.introBirds=false;save('kitchen-birds-seen',true)}else if(g.intro)g.intro=false;else if(g.introEarn)g.introEarn=false;else if(g.state==='won')playLevel(level+1);else if(g.state==='lost')playLevel(level)}
   else if(e.key==='m')openMap()});
 const lastOrder=[];
 function frame(t){
@@ -648,8 +656,8 @@ function frame(t){
   if(screen==='game'&&g.state==='play'&&!paused()){const T=g.pending.length?.15:.17;acc+=dt/T;while(acc>=1){acc--;step(g)}}
   for(const e of g.events){flies.push({s:e.s,t:e.t,k:0});cheer[e.s]=.5;const o=g.seats[e.s];SFX.ding();if(!o||o!==lastOrder[e.s])SFX.order();lastOrder[e.s]=o}
   if(!g.events.length)g.seats.forEach((o,i)=>lastOrder[i]=o);g.events.length=0;
-  if(truck()&&Math.random()<dt*.12&&sky.length<3){const d=Math.random()<.5?1:-1;sky.push({x:d>0?V.x0-30:V.x1+30,y:20+Math.random()*60,s:.5+Math.random()*.3,d,v:50+Math.random()*40,p:Math.random()*6})}
-  sky.forEach(q=>q.x+=q.d*q.v*dt);sky=sky.filter(q=>q.x>V.x0-60&&q.x<V.x1+60);if(!truck())sky=[];
+  if(truck()&&g.level>=BIRD_FROM&&Math.random()<dt*.12&&sky.length<3){const d=Math.random()<.5?1:-1;sky.push({x:d>0?V.x0-30:V.x1+30,y:20+Math.random()*60,s:.5+Math.random()*.3,d,v:50+Math.random()*40,p:Math.random()*6})}
+  sky.forEach(q=>q.x+=q.d*q.v*dt);sky=sky.filter(q=>q.x>V.x0-60&&q.x<V.x1+60);if(!truck()||g.level<BIRD_FROM)sky=[];
   if(g.snatch){const p=path((g.snatch.i-1)/SLOTS);snatched.push({x:p[0],y:p[1],t:g.snatch.t,k:0,dx:p[0]<200?-1:1});birdMsg=1.6;SFX.squawk();g.snatch=null}
   snatched.forEach(q=>q.k+=dt*.8);snatched=snatched.filter(q=>q.k<1);if(birdMsg>0)birdMsg-=dt;
   if(g.walk&&g.walk.length){for(const s of g.walk)walked[s]=1.4;if(g.state==='play')SFX.cancel();g.walk.length=0}
