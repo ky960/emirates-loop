@@ -55,10 +55,10 @@ function twists(n){if(n<15)return[];if(n>=DOG_FROM)return['dog',TWISTS[(n-15)%3]
 const frozen=(g,i)=>!!g.ice&&g.ice.on&&g.ice.lane===i;
 // boosters. Up to level 40 every level gives one Extra space and one Clear belt.
 // From level 41 you start with none and earn up to 3 as you serve: the first you pick, the other two are random.
-const EARN_FROM=41,TIMED=60; // TIMED: belt steps that Calm guests and Peek last
-const BOOST={space:['Extra space','Space','+4 places on the belt'],clear:['Clear belt','Clear','Unwanted dishes go back'],dig:['Dig','Dig','Move a lane\'s front to the back'],
+const EARN_FROM=41,TIMED=60,RUSH=31; // TIMED: belt steps that Calm guests and Peek last; RUSH: steps of Pantry rush (about 5 s)
+const BOOST={space:['Extra space','Space','+4 places on the belt'],clear:['Clear belt','Clear','Unwanted dishes go back'],rush:['Pantry rush','Rush','Grab any ingredient for 5 s'],
   calm:['Calm guests','Calm','Guests wait patiently for 10 s'],pick:['Ice pick','Ice pick','Melt the frozen lane now'],peek:['Peek','Peek','Lift the lids for 10 s']};
-function boostPool(g){const p=['space','clear','dig'];if(g.patience)p.push('calm');if(g.ice)p.push('pick');if(g.twist.includes('lids'))p.push('peek');return p}
+function boostPool(g){const p=['space','clear','rush'];if(g.patience)p.push('calm');if(g.ice)p.push('pick');if(g.twist.includes('lids'))p.push('peek');return p}
 const has=(g,k)=>g.earn?g.earn.slots.some(s=>s.k===k&&!s.used):!!g.boost[k];
 function spend(g,k){if(g.earn)g.earn.slots.find(s=>s.k===k&&!s.used).used=true;else g.boost[k]=0;g.used++}
 const runOf=l=>{let r=0;while(r<l.length&&l[r]===l[0])r++;return r};
@@ -66,7 +66,7 @@ function usable(g,k){ // would this booster do anything right now?
   if(g.state!=='play')return false;
   if(k==='space')return true;
   if(k==='clear')return g.belt.some(t=>t!==null&&!g.seats.some(o=>o&&o.t===t));
-  if(k==='dig')return g.lanes.some((l,i)=>!frozen(g,i)&&runOf(l)<l.length);
+  if(k==='rush')return g.lanes.some(l=>l.length)&&!(g.rush>0);
   if(k==='calm')return !!g.patience&&!(g.calm>0);
   if(k==='pick')return !!g.ice&&g.ice.on;
   if(k==='peek')return g.twist.includes('lids')&&!(g.peek>0)}
@@ -106,7 +106,7 @@ function send(g,i){
 function step(g){ // belt advances one slot
   if(g.state!=='play')return;
   if(g.ice)tickIce(g);
-  if(g.calm>0)g.calm--;if(g.peek>0)g.peek--;
+  if(g.calm>0)g.calm--;if(g.peek>0)g.peek--;if(g.rush>0)g.rush--;
   g.belt.unshift(g.belt.pop());
   g.fresh=false;
   if(g.wait>0)g.wait--;
@@ -127,7 +127,7 @@ function step(g){ // belt advances one slot
   const wanted=g.belt.some(x=>x!==null&&g.seats.some(o=>o&&o.t===x));
   g.idle=(!g.pending.length&&load(g)>=g.cap&&!wanted)?g.idle+1:0;
   g.jam=g.idle>3;
-  if(g.jam&&!['space','clear','dig'].some(k=>has(g,k)))g.state='lost';
+  if(g.jam&&!['space','clear'].some(k=>has(g,k)))g.state='lost';
 }
 function addSpace(g){ // booster: four more places on the belt
   if(g.state!=='play'||!has(g,'space'))return false;
@@ -142,9 +142,14 @@ function clearBelt(g){ // booster: pieces no guest wants go back to the shortest
   back.sort().forEach((t,i,a)=>{if(i===0||a[i-1]!==t){const lane=g.lanes.filter((l,j)=>!frozen(g,j)).reduce((m,l)=>l.length<m.length?l:m);lane.push(...a.filter(v=>v===t))}});
   spend(g,'clear');g.idle=0;g.jam=false;g.fresh=false;return true;
 }
-function dig(g,i){ // booster: the front run of a lane moves to the back
-  const l=g.lanes[i],r=runOf(l);if(g.state!=='play'||!has(g,'dig')||frozen(g,i)||r>=l.length)return false;
-  l.push(...l.splice(0,r));spend(g,'dig');g.idle=0;g.jam=false;return true}
+function rush(g){if(!has(g,'rush')||!usable(g,'rush'))return false;g.rush=RUSH;spend(g,'rush');return true}
+function rushTake(g,t){ // during Pantry rush: take one piece of t from wherever it is nearest the front, ice and lids included
+  if(g.state!=='play'||!(g.rush>0)||load(g)>=g.cap)return -1;
+  let bi=-1,bj=1e9;g.lanes.forEach((l,i)=>{const j=l.indexOf(t);if(j>=0&&j<bj){bj=j;bi=i}});if(bi<0)return -1;
+  if(t===SAUSAGE||t===BUN){const k=t-SAUSAGE;if(g.hold[k]>=HOLD)return -1;g.lanes[bi].splice(bj,1);g.hold[k]++;if(g.hold[0]&&g.hold[1]){g.hold[0]--;g.hold[1]--;g.pending.push(DOG)}}
+  else{g.lanes[bi].splice(bj,1);g.pending.push(t)}
+  g.idle=0;return bi}
+const pantry=g=>[0,1,2,3,4,5,6,7,8].map(t=>[t,g.lanes.reduce((a,l)=>a+l.filter(v=>v===t).length,0)]).filter(q=>q[1]);
 function calm(g){if(!has(g,'calm')||!usable(g,'calm'))return false;g.patience=g.patience.map(()=>PATIENCE);g.calm=TIMED;spend(g,'calm');return true}
 function icePick(g){if(!has(g,'pick')||!usable(g,'pick'))return false;thaw(g);spend(g,'pick');return true}
 function peek(g){if(!has(g,'peek')||!usable(g,'peek'))return false;g.peek=TIMED;spend(g,'peek');return true}
@@ -233,7 +238,7 @@ const SFX={tap:()=>tone(520,.1,0,'triangle',.14,260),cook:n=>sizzle(.35+n*.15),d
   win:()=>[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.3,i*.11,'triangle',.16)),freeze:()=>[1568,2093,2637].forEach((f,i)=>tone(f,.25,i*.05,'sine',.07)),thaw:()=>tone(900,.3,0,'triangle',.06,1600),cancel:()=>[600,450].forEach((f,i)=>tone(f,.18,i*.12,'triangle',.12,f*.8)),lose:()=>[392,330,262].forEach((f,i)=>tone(f,.35,i*.18,'sawtooth',.07))};
 try{level=Math.max(1,+localStorage.getItem('sushi-level')||1)}catch(e){}
 reached=Math.max(level,1,...Object.keys(best).map(n=>+n+1));
-function start(n){level=n;g=newGame(n);flies=[];drops=[];walked.fill(0);digMode=false;toast=null;if(g.earn&&!load_('kitchen-earn-seen',false))g.introEarn=true;acc=0;wasState='play';wasJam=false;try{localStorage.setItem('sushi-level',n)}catch(e){}}
+function start(n){level=n;g=newGame(n);flies=[];drops=[];walked.fill(0);toast=null;if(g.earn&&!load_('kitchen-earn-seen',false))g.introEarn=true;acc=0;wasState='play';wasJam=false;try{localStorage.setItem('sushi-level',n)}catch(e){}}
 function seatPos(s){const p=path(SEAT[s]/SLOTS);return[p[0]<200?40:360,p[1]<304?100:508]}
 const LOOK=[
  {skin:'#ffd4ae',hair:'#f4bc3c',top:'#2f9c9a',kind:'bun'},
@@ -357,7 +362,7 @@ function kitchen(f){
   if(serving){const p=path((f-1)/SLOTS),q=Math.min(f*1.15,1);sushi(g.belt[0],200+(p[0]-200)*q,396+(p[1]-396)*q-Math.sin(q*3.14)*14,.7+.16*q)}
   for(const d of drops){const q=Math.max(0,Math.min(1,d.k));if(d.k>0)food(d.t,d.a+(200-d.a)*q,584+(397-584)*q-Math.sin(q*3.14)*60,1)}
 }
-const cheer=[0,0,0,0],walked=[0,0,0,0];let wasFrozen=false,digMode=false,toast=null;
+const cheer=[0,0,0,0],walked=[0,0,0,0];let wasFrozen=false,toast=null;
 function draw(f){
   room();for(const a of[126,274]){x.save();x.translate(a,0);x.scale(.7,.7);lamp(0);x.restore();}
   rr(142,10,116,38,19,'#6b3a20',INK,2);el(163,29,11,11,'#7cc54a','#fff',2);line([158,29,162,33,169,25],'#fff',2.5);text(g.served+' / '+g.total,212,30,19,'#fff7e8');
@@ -402,7 +407,7 @@ function draw(f){
   // control tray
   if(V.y1>722||V.x0<-1)rr(V.x0-4,561,V.x1-V.x0+8,Math.max(V.y1,731)-561+4,18,'#5f321c',INK,2.5);else rr(2,561,396,170,18,'#5f321c',INK,2.5);
   // lanes: the front four of each stack
-  g.lanes.forEach((l,i)=>{
+  if(g.rush>0)drawPantry();else g.lanes.forEach((l,i)=>{
     const a=8+i*78;rr(a,566,72,114,14,'#a8683c',INK,2);
     let head=1;while(head<l.length&&l[head]===l[0])head++;
     if(l.length)rr(a+5,570,62,Math.min(head,4)*27+1,11,'#ffeab0');
@@ -410,7 +415,6 @@ function draw(f){
     for(let j=Math.min(l.length,4)-1;j>=0;j--){if(j>=head&&g.twist.includes('lids')&&!(g.peek>0))cloche(a+36,584+j*27,.8);else food(l[j],a+36,584+j*27,.9)}
     if(frozen(g,i))iceBlock(a,g.ice.need);
     else if(g.ice&&!g.ice.on&&g.ice.gap<=WARN&&g.ice.next===i&&g.state==='play')frost(a);
-    if(digMode&&!frozen(g,i)&&runOf(l)<l.length)rr(a+1,565,70,116,15,null,'rgba(140,85,196,'+(.6+.4*Math.sin(prev/120))+')',4);
     if(l.length>4){rr(a+46,668,30,17,8,'#fff6e2',INK,1.5);text('+'+(l.length-4),a+61,677,11)}
   });
   if(g.earn)earnStrip();else booststrip();
@@ -426,13 +430,17 @@ function speakerIcon(){shape('M-7 -3 h4 l5 -4 v14 l-5 -4 h-4Z',INK);if(muted)lin
 function speaker(a,b){el(a,b,13,13,'#fff6e2',INK,2);shape(`M${a-7} ${b-3} h4 l5 -4 v14 l-5 -4 h-4Z`,INK);if(muted)line([a-8,b+8,a+8,b-8],'#d8343c',3);else curve(a+4,b-4,a+8,b,a+4,b+4,INK,1.8)}
 function boostIcon(k){
   if(k==='space'){line([-6,0,6,0],'#fff',3.5);line([0,-6,0,6],'#fff',3.5)}
-  else if(k==='dig'){line([0,-7,0,5],'#fff',3.2);line([-5,1,0,6,5,1],'#fff',3.2)}
+  else if(k==='rush')shape('M2 -8 L-5 1 L0 1 L-2 8 L5 -1 L0 -1Z','#fff')
   else if(k==='calm'){rr(-5,-6,3.5,12,1.5,'#fff');rr(1.5,-6,3.5,12,1.5,'#fff')}
   else if(k==='pick'){line([-6,6,5,-5],'#fff',3);curve(-2,-8,6,-7,8,1,'#fff',3)}
   else if(k==='peek'){shape('M-8 0 Q0 -8 8 0 Q0 8 -8 0Z',null,'#fff',2.2);el(0,0,2.6,2.6,'#fff')}
   else{curve(-6,2,-5,-8,4,-5,'#fff',3);shape('M1 -9 L8 -4 L0 -1Z','#fff');curve(6,-1,5,8,-4,5,'#fff',3);shape('M-1 9 L-8 4 L0 1Z','#fff')}
 }
 const SLOT_X=[8,138,268];
+const tileXY=i=>[8+i%5*78,566+Math.floor(i/5)*58];
+function drawPantry(){const full=load(g)>=g.cap;
+  pantry(g).forEach(([t,n],i)=>{const[a,b]=tileXY(i),ok=!full&&!((t===SAUSAGE||t===BUN)&&g.hold[t-SAUSAGE]>=HOLD);
+    rr(a,b,72,54,12,ok?'#ffeab0':'#c9a985',INK,2);x.save();x.globalAlpha=ok?1:.5;food(t,a+30,b+25,.78);x.restore();rr(a+44,b+34,26,17,8,'#fff6e2',INK,1.3);text('×'+n,a+57,b+43,11)})}
 function earnStrip(){
   const e=g.earn,pulse=g.jam?1+Math.sin(prev/90)*.05:1;
   for(let i=0;i<3;i++){const sl=e.slots[i],cx=SLOT_X[i]+62;x.save();x.translate(cx,701);
@@ -440,8 +448,8 @@ function earnStrip(){
       const from=i?e.at[i-1]:0,k=i===e.slots.length&&!e.choose?Math.max(0,Math.min(1,(g.served-from)/(e.at[i]-from))):0;
       rr(-62,-15,124,30,15,'#7a4a2e',INK,2);if(k>0)rr(-60,-13,Math.max(26,120*k),26,13,'#c98a4a');
       text(i?'Bonus ?':'Your pick',0,1,14,'#fff4dc',0,INK)}
-    else{const on=!sl.used,ok=on&&usable(g,sl.k),act=digMode&&sl.k==='dig'&&on,tm=sl.k==='calm'&&g.calm>0?g.calm:sl.k==='peek'&&g.peek>0?g.peek:0;
-      const fix=on&&g.jam&&['space','clear','dig'].includes(sl.k);if(fix||act)x.scale(pulse*(act?1.04:1),pulse*(act?1.04:1));
+    else{const on=!sl.used,ok=on&&usable(g,sl.k),act=false,tm=sl.k==='calm'&&g.calm>0?g.calm:sl.k==='peek'&&g.peek>0?g.peek:sl.k==='rush'&&g.rush>0?g.rush:0;
+      const fix=on&&g.jam&&['space','clear'].includes(sl.k);if(fix||act)x.scale(pulse*(act?1.04:1),pulse*(act?1.04:1));
       x.globalAlpha=on?(ok?1:.6):tm?.9:.35;rr(-62,-15,124,30,15,act?'#e9dcff':'#fff4dc',act?'#8c55c4':INK,act?3:2);
       el(-46,0,11,11,on?'#8c55c4':'#9a918a',INK,1.5);x.save();x.translate(-46,0);x.scale(.85,.85);boostIcon(sl.k);x.restore();
       text(sl.used?(tm?Math.ceil(tm*.17)+'s':'Used'):BOOST[sl.k][1],8,1,sl.used&&!tm?13:15,sl.used&&!tm?'#8a6a55':INK);
@@ -449,7 +457,7 @@ function earnStrip(){
     x.restore()}
   if(g.got){toast={k:g.got,t:1.8};g.got=null}
   if(g.jam&&g.state==='play'){rr(108,500,184,26,13,'#fff2b0',INK,2);text('Jammed! Use a booster',200,514,14,'#b8232f')}
-  else if(digMode&&g.state==='play'){rr(108,500,184,26,13,'#e9dcff',INK,2);text('Tap a lane to dig',200,514,14,'#5d2f93')}
+  else if(g.rush>0&&g.state==='play'){rr(100,498,200,30,15,'#e9dcff',INK,2);rr(104,520,192*g.rush/RUSH,5,2.5,'#8c55c4');text('Pantry rush! Tap away',200,510,14,'#5d2f93')}
   else if(toast&&toast.t>0){x.save();x.globalAlpha=Math.min(1,toast.t*3);rr(90,440,220,30,15,'#fff4dc',INK,2);el(110,455,10,10,'#8c55c4',INK,1.4);x.save();x.translate(110,455);x.scale(.75,.75);boostIcon(toast.k);x.restore();text('Bonus: '+BOOST[toast.k][0]+'!',210,456,15,'#5d2f93');x.restore()}
 }
 function pickRows(){const P=boostPool(g);return P.map((k,i)=>[k,64,268+i*58,272,48])}
@@ -536,10 +544,9 @@ function challengePanel(){
 function panel(h,a,b,c,btn){dim('rgba(50,22,8,.62)');rr(44,222,312,262,28,'#fff4dc',INK,4);rr(54,232,292,242,20,null,'#e8b968',2);
   rr(80,200,240,54,18,grad(200,254,'#ee5a4f','#b52b29'),INK,3);text(h,200,229,29,'#fff',0,INK);
   [0,1,5].forEach((t,i)=>sushi(t,146+i*54,286,1.25));[a,b,c].forEach((q,i)=>text(q,200,326+i*23,17));button(110,408,180,48,btn,22)}
-function tapLane(i){if(screen!=='game'||g.state!=='play'||(g.intro||g.introEarn||(g.earn&&g.earn.choose)))return;if(digMode){if(dig(g,i)){SFX.boost();digMode=false}return}const t=g.lanes[i][0],m=send(g,i);if(m){SFX.tap();SFX.cook(m)}for(let j=0;j<m;j++)drops.push({t,a:44+i*78,k:-j*.25})}
+function tapLane(i){if(screen!=='game'||g.state!=='play'||(g.intro||g.introEarn||(g.earn&&g.earn.choose)))return;if(g.rush>0)return;const t=g.lanes[i][0],m=send(g,i);if(m){SFX.tap();SFX.cook(m)}for(let j=0;j<m;j++)drops.push({t,a:44+i*78,k:-j*.25})}
 function booster(k){if(screen!=='game'||(g.intro||g.introEarn||(g.earn&&g.earn.choose)))return;
-  if(k==='dig'){if(has(g,'dig')&&usable(g,'dig'))digMode=!digMode;return}
-  digMode=false;if(({space:addSpace,clear:clearBelt,calm,pick:icePick,peek})[k](g))SFX.boost()}
+  if(({space:addSpace,clear:clearBelt,rush,calm,pick:icePick,peek})[k](g))SFX.boost()}
 function useSlot(i){const sl=g.earn.slots[i];if(sl&&!sl.used)booster(sl.k)}
 function openMap(){page=Math.floor((level-1)/20);screen='map'}
 function playLevel(n){start(n);screen='game'}
@@ -559,6 +566,7 @@ function tapAt(a,b){
   if(box(8,8,106,42))openMap();
   else if(dot(334,29,19))playLevel(level);
   else if(dot(374,29,19))toggleSound();
+  else if(g.rush>0&&b>562&&b<682){const P=pantry(g);P.forEach(([t],i)=>{const[l,tp]=tileXY(i);if(box(l,tp,72,54)&&rushTake(g,t)>=0){SFX.tap();drops.push({t,a:l+36,k:0})}})}
   else if(g.earn&&b>=684&&b<=718){for(let i=0;i<3;i++)if(box(SLOT_X[i],684,124,34))useSlot(i)}
   else if(box(8,684,189,34))booster('space');
   else if(box(203,684,189,34))booster('clear');
