@@ -251,7 +251,7 @@ const sprites=[],raws=[];
 for(let t=0;t<10;t++){const c=document.createElement('canvas'),real=x;c.width=c.height=192;x=c.getContext('2d');x.scale(3.4,3.4);x.translate(28,31);art(t);x=real;sprites.push(c)}
 for(let t=0;t<11;t++){const c=document.createElement('canvas'),real=x;c.width=c.height=192;x=c.getContext('2d');x.scale(3.4,3.4);x.translate(28,31);raw(t);x=real;raws.push(c)}
 function food(t,a,b,s){el(a,b+12*s,15*s,4*s,'rgba(60,25,5,.22)');const w=192/3.4*s;x.drawImage(raws[t],a-28*s,b-31*s,w,w)}
-function sushi(t,a,b,s){el(a,b+12*s,17*s,5*s,'rgba(60,25,5,.22)');const w=192/3.4*s;x.drawImage(sprites[t],a-28*s*w/(56.47*s),b-31*s,w,w)}
+function sushi(t,a,b,s){el(a+2*s,b+13*s,17*s,5.5*s,'rgba(50,20,5,.3)');const w=192/3.4*s;x.drawImage(sprites[t],a-28*s*w/(56.47*s),b-31*s,w,w)}
 function text(s,a,b,size,c,al,out){x.font='700 '+size+'px Fredoka,ui-rounded,system-ui,sans-serif';x.textAlign=al||'center';x.textBaseline='middle';if(out){x.strokeStyle=out;x.lineWidth=4;x.lineJoin='round';x.strokeText(s,a,b)}x.fillStyle=c||INK;x.fillText(s,a,b)}
 // belt path: rounded square, slot 0 at bottom centre, moving anticlockwise on screen
 const B={l:52,r:348,t:156,b:452,c:48};
@@ -313,6 +313,13 @@ function person(s,happy,cross){
 function bottle(a,b,c){shape(`M${a-9} ${b} L${a-9} ${b-22} Q${a-9} ${b-30} ${a-4} ${b-31} L${a+4} ${b-31} Q${a+9} ${b-30} ${a+9} ${b-22} L${a+9} ${b}Z`,c,INK,1.8);shape(`M${a-4} ${b-31} L${a-1.5} ${b-42} L${a+1.5} ${b-42} L${a+4} ${b-31}Z`,c,INK,1.6);rr(a-7,b-19,14,10,2,'#fff4dc');line([a-5,b-26,a-5,b-22],'rgba(255,255,255,.6)',2)}
 function shake(a,b){line([a+3,b-28,a+8,b-45],'#e8454f',3);shape(`M${a-11} ${b-26} L${a+11} ${b-26} L${a+7} ${b} L${a-7} ${b}Z`,'#ffa8bd',INK,1.8);for(const[p,q,r]of[[-6,-28,6],[5,-28,6],[0,-32,7]])el(a+p,b+q,r,r*.8,'#fff8ef',INK,1.2);el(a-1,b-39,4,4,'#d91f3a',INK,1.2);line([a-6,b-20,a-4,b-5],'rgba(255,255,255,.6)',2.5)}
 function lamp(a){line([a,Math.min(-20,V.y0/.7),a,16],INK,2.5);el(a,45,15,9,'rgba(255,240,150,.55)');shape(`M${a-20} 40 C${a-19} 8 ${a+19} 8 ${a+20} 40Z`,grad(12,40,'#ff6b62','#c62832'),INK,2.2);el(a,41,6,5,'#fff3a8',INK,1.4);curve(a-13,32,a-10,20,a-2,18,'rgba(255,255,255,.55)',2.5)}
+// floors in gentle perspective: columns lean towards a vanishing point far above the screen and rows grow taller towards the player
+const VPY=-650,pscale=y=>(y-VPY)/(722-VPY),px_=(X,y)=>200+(X-200)*pscale(y);
+function perspFloor(y0,B,L,R,w,h,fill,joint,offset){
+  let y=y0,r=0;while(y<B){const y2=y+h*pscale(y);const s0=pscale(y),c0=Math.floor((200+(L-200)/s0)/w)-1,c1=Math.ceil((200+(R-200)/s0)/w)+1;
+    for(let c=c0;c<c1;c++){const o=offset&&r%2?w/2:0,a=c*w+o,b=a+w;x.beginPath();x.moveTo(px_(a,y),y);x.lineTo(px_(b,y),y);x.lineTo(px_(b,y2),y2);x.lineTo(px_(a,y2),y2);x.closePath();x.fillStyle=fill(r,c);x.fill();
+      if(joint){x.strokeStyle=joint;x.lineWidth=1.4;x.stroke()}}
+    y=y2;r++}}
 function room(){
   const L=Math.min(0,V.x0-2),R=Math.max(400,V.x1+2),T=Math.min(-20,V.y0-2),B=Math.max(720,V.y1+2);
   x.fillStyle=grad(0,112,'#d4f3ee','#a9e0d8');x.fillRect(L,T,R-L,134-T);
@@ -321,7 +328,7 @@ function room(){
   // red and chrome counter rail
   rr(L-2,104,R-L+4,18,0,grad(104,122,'#f0545c','#b8232f'),INK,2);line([L,110,R,110],'#f4f7fa',3);
   // checkered floor
-  for(let r=0;122+r*40<B;r++)for(let c=Math.floor(L/40);c<Math.ceil(R/40);c++){x.fillStyle=((r+c)%2+2)%2?'#fff3dd':'#e5737a';x.fillRect(c*40,122+r*40,40,40)}
+  perspFloor(122,B,L,R,44,34,(r,c)=>((r+c)%2+2)%2?'#fff3dd':'#e5737a');
   x.fillStyle=grad(122,720,'rgba(60,20,20,.05)','rgba(60,20,20,.28)');x.fillRect(L,122,R-L,B-122);
 }
 const TRUCK_FROM=45,truck=()=>g&&g.level>=TRUCK_FROM; // from level 45 the diner becomes a food truck in a park
@@ -339,7 +346,7 @@ function street(){
   for(let a=Math.floor(L/34)*34;a<R;a+=34){const h=14+((a/34)%3+3)%3*6;el(a+17,112-h*.5,20,h,'#7cc06a','#4f8a3a',1.5)}
   rr(L-2,104,R-L+4,22,0,grad(104,126,'#6db35a','#3f7e34'),INK,2);for(let a=Math.floor(L/16)*16;a<R;a+=16)el(a+8,106,9,5,'#83c86b');
   // brick paving
-  for(let r=0;126+r*20<B;r++){const y=126+r*20;x.fillStyle=r%2?'#ecdcc0':'#e6d3b3';x.fillRect(L,y,R-L,20);for(let a=Math.floor(L/40)*40+(r%2?20:0);a<R;a+=40)line([a,y,a,y+20],'rgba(150,110,70,.28)',1.5);line([L,y,R,y],'rgba(150,110,70,.28)',1.5)}
+  perspFloor(126,B,L,R,44,20,(r,c)=>r%2?'#ecdcc0':'#e6d3b3','rgba(150,110,70,.3)',true);
   x.fillStyle=grad(126,720,'rgba(60,30,10,0)','rgba(60,30,10,.18)');x.fillRect(L,126,R-L,B-126);
   for(const q of sky)gull(q.x,q.y,q.s,prev/90+q.p,q.d);
   // string lights
@@ -490,11 +497,16 @@ function draw(f){
   bottle(12,330,'#e0353f');bottle(388,330,'#ffc321');shake(13,380);shake(387,380);
   // counter and belt (from level 45: the red food truck, with its wheels and a roof sign)
   const T=truck();
-  if(T){for(const a of[150,250]){el(a,488,22,22,'#3b3b44',INK,2.5);el(a,488,10,10,'#c9d2dc',INK,2);el(a,488,3,3,'#7a8696')}
+  if(T){for(const a of[150,250]){el(a,500,22,22,'#3b3b44',INK,2.5);el(a,500,10,10,'#c9d2dc',INK,2);el(a,500,3,3,'#7a8696')}
     rr(146,96,108,32,10,'#ffd23a',INK,2.5);text('HOT DOGS',200,113,15,'#b8232f');}
-  rr(22,134,356,358,80,T?'#8e1c26':'#14605f');rr(22,126,356,356,80,T?grad(126,482,'#f0545c','#b8232f'):grad(126,482,'#45bdb6','#1f8a86'),INK,3);
+  x.save();x.shadowColor='rgba(40,15,5,.38)';x.shadowBlur=24;x.shadowOffsetY=18;rr(22,140,356,356,80,T?'#7a1520':'#0f4d4c');x.restore();
+  rr(22,142,356,356,80,T?grad(300,498,'#9e1f2a','#6e1019'):grad(300,498,'#1a7471','#0c4241'),INK,3);
+  rr(22,126,356,356,80,T?grad(126,482,'#f0545c','#b8232f'):grad(126,482,'#45bdb6','#1f8a86'),INK,3);
+  x.save();x.beginPath();x.roundRect(25,128,350,350,78);x.strokeStyle=grad(128,330,'rgba(255,255,255,.55)','rgba(255,255,255,0)');x.lineWidth=3;x.stroke();x.restore();
   if(T)line([30,300,30,320],'rgba(255,255,255,.5)',3);
-  rr(28,128,344,344,74,grad(128,472,'#eef1f4','#b8bfc9'),INK,2.5);rr(76,180,248,248,30,'#8e969f');
+  rr(28,128,344,344,74,grad(128,472,'#eef1f4','#b8bfc9'),INK,2.5);
+  x.save();x.beginPath();x.roundRect(31,131,338,338,71);x.strokeStyle=grad(131,469,'#ffffff','#9aa4b0');x.lineWidth=5;x.stroke();x.restore();
+  rr(72,176,256,256,34,grad(176,432,'#d5dbe2','#8e969f'),INK,2);rr(76,180,248,248,30,'#8e969f');x.save();x.beginPath();x.roundRect(73,177,254,254,33);x.strokeStyle='rgba(255,255,255,.7)';x.lineWidth=2;x.stroke();x.restore();
   rr(80,184,240,240,26,T?grad(184,424,'#e8edf2','#b9c4d0'):grad(184,424,'#ffe9b8','#f6cd84'),'#fff',5);
   // moving belt ridges
   for(let i=0;i<SLOTS*2;i++){const k=(i/2-1+f)/SLOTS,p=path(k),q=path(k+.004),dx=q[0]-p[0],dy=q[1]-p[1],d=Math.hypot(dx,dy)||1;line([p[0]-dy/d*19,p[1]+dx/d*19,p[0]+dy/d*19,p[1]-dx/d*19],'rgba(90,100,115,.17)',2)}
@@ -510,6 +522,9 @@ function draw(f){
   // striped awning
   for(let i=0;i<8;i++){const a=82+i*29.5;shape(`M${a} 184 h29.5 v30 q-14.75 14 -29.5 0Z`,i%2?'#fff6e6':T?'#ffc928':'#e8454f',INK,1.5)}
   rr(82,396,236,30,0,grad(396,426,'#f4f7fa','#aeb8c4'),INK,2);
+  {const hz=(a0,a1,c)=>{const q=x.createLinearGradient(a0,0,a1,0);q.addColorStop(0,c);q.addColorStop(1,'rgba(0,0,0,0)');return q};
+   x.fillStyle=hz(82,98,'rgba(40,20,10,.22)');x.fillRect(82,186,16,236);x.fillStyle=hz(318,302,'rgba(40,20,10,.22)');x.fillRect(302,186,16,236);
+   x.fillStyle=grad(214,236,'rgba(40,20,10,.22)','rgba(40,20,10,0)');x.fillRect(82,214,236,22)}
   x.restore();
   for(let i=0;i<4;i++){
     const o=g.seats[i],pk=g.patience&&o?g.patience[i]/g.pat:1;person(i,cheer[i]>0||!o,pk<.3&&g.state==='play'&&!(g.calm>0));
@@ -541,9 +556,10 @@ function draw(f){
   text('Belt '+n+' / '+g.cap,200,547,14,'#fff',0,INK);
   // control tray
   if(V.y1>722||V.x0<-1)rr(V.x0-4,561,V.x1-V.x0+8,Math.max(V.y1,731)-561+4,18,'#5f321c',INK,2.5);else rr(2,561,396,170,18,'#5f321c',INK,2.5);
+  line([Math.max(6,V.x0+2),563.5,Math.min(394,V.x1-2),563.5],'rgba(255,220,180,.25)',2);
   // lanes: the front four of each stack
   if(g.rush>0)drawPantry();else g.lanes.forEach((l,i)=>{
-    const a=8+i*78;rr(a,566,72,114,14,'#a8683c',INK,2);
+    const a=8+i*78;rr(a,566,72,114,14,'#a8683c',INK,2);rr(a+2,568,68,22,12,grad(568,590,'rgba(50,20,5,.3)','rgba(50,20,5,0)'));line([a+10,678,a+62,678],'rgba(255,230,190,.35)',2);
     let head=1;while(head<l.length&&l[head]===l[0])head++;
     if(l.length)rr(a+5,570,62,Math.min(head,4)*27+1,11,'#ffeab0');
     else line([a+26,622,a+33,630,a+47,614],'rgba(255,240,210,.55)',4);
