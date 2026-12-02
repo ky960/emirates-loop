@@ -53,6 +53,28 @@ const TWISTS=['wait','lids','ice'],PATIENCE=200; // PATIENCE: belt steps a guest
 const MELT=4,THAW=24,WARN=12; // frozen lane: thaws after MELT dishes are served, or at once if every other lane is empty; the next lane freezes THAW steps later, frosting over for the last WARN of them
 function twists(n){if(n<15)return[];if(n>=DOG_FROM)return['dog',TWISTS[(n-15)%3]];const a=[TWISTS[(n-15)%3]];if(n>=30)a.push(TWISTS[(n-14)%3]);return a}
 const frozen=(g,i)=>!!g.ice&&g.ice.on&&g.ice.lane===i;
+// boosters. Up to level 40 every level gives one Extra space and one Clear belt.
+// From level 41 you start with none and earn up to 3 as you serve: the first you pick, the other two are random.
+const EARN_FROM=41,TIMED=60; // TIMED: belt steps that Calm guests and Peek last
+const BOOST={space:['Extra space','Space','+4 places on the belt'],clear:['Clear belt','Clear','Unwanted dishes go back'],dig:['Dig','Dig','Move a lane\'s front to the back'],
+  calm:['Calm guests','Calm','Guests wait patiently for 10 s'],pick:['Ice pick','Ice pick','Melt the frozen lane now'],peek:['Peek','Peek','Lift the lids for 10 s']};
+function boostPool(g){const p=['space','clear','dig'];if(g.patience)p.push('calm');if(g.ice)p.push('pick');if(g.twist.includes('lids'))p.push('peek');return p}
+const has=(g,k)=>g.earn?g.earn.slots.some(s=>s.k===k&&!s.used):!!g.boost[k];
+function spend(g,k){if(g.earn)g.earn.slots.find(s=>s.k===k&&!s.used).used=true;else g.boost[k]=0;g.used++}
+const runOf=l=>{let r=0;while(r<l.length&&l[r]===l[0])r++;return r};
+function usable(g,k){ // would this booster do anything right now?
+  if(g.state!=='play')return false;
+  if(k==='space')return true;
+  if(k==='clear')return g.belt.some(t=>t!==null&&!g.seats.some(o=>o&&o.t===t));
+  if(k==='dig')return g.lanes.some((l,i)=>!frozen(g,i)&&runOf(l)<l.length);
+  if(k==='calm')return !!g.patience&&!(g.calm>0);
+  if(k==='pick')return !!g.ice&&g.ice.on;
+  if(k==='peek')return g.twist.includes('lids')&&!(g.peek>0)}
+function earnTick(g){const e=g.earn; // a slot fills at a quarter, a half and three quarters of the dishes
+  while(!e.choose&&e.slots.length<3&&g.served>=e.at[e.slots.length]){
+    if(!e.slots.length){e.choose=true;return}
+    e.s=e.s*16807%2147483647;const P=boostPool(g),k=P[e.s%P.length];e.slots.push({k,used:false});g.got=k}}
+function pickBoost(g,k){const e=g.earn;if(!e||!e.choose)return false;e.slots.push({k,used:false});e.choose=false;earnTick(g);return true}
 function nextIce(g){ // targets a lane whose front a guest wants now, never the lane that just thawed
   const I=g.ice,ok=i=>i!==I.lane&&g.lanes[i].length,all=[0,1,2,3,4];I.s=I.s*16807%2147483647;
   let c=all.filter(i=>ok(i)&&g.seats.some(o=>o&&o.t===dish(g.lanes[i][0])));if(!c.length)c=all.filter(ok);if(!c.length)c=all.filter(i=>i!==I.lane);return c[I.s%c.length]}
@@ -62,8 +84,9 @@ function tickIce(g){const I=g.ice;
   if(--I.gap<=WARN&&I.next<0)I.next=nextIce(g);
   if(I.gap<=0){I.lane=I.next<0?nextIce(g):I.next;I.on=true;I.need=MELT}}
 function newGame(n){
-  const L=makeLevel(n),g={level:n,lanes:L.lanes,queue:L.queue,total:L.total,served:0,belt:Array(SLOTS).fill(null),cap:Math.max(10,24-2*n),pending:[],seats:[],state:'play',idle:0,events:[],boost:{space:1,clear:1},jam:false,twist:twists(n),ice:null};
+  const L=makeLevel(n),g={level:n,lanes:L.lanes,queue:L.queue,total:L.total,served:0,belt:Array(SLOTS).fill(null),cap:Math.max(10,24-2*n),pending:[],seats:[],state:'play',idle:0,events:[],boost:n>=EARN_FROM?{}:{space:1,clear:1},used:0,jam:false,twist:twists(n),ice:null};
   g.intro=g.twist.length>0;
+  if(n>=EARN_FROM)g.earn={at:[.25,.5,.75].map(k=>Math.round(g.total*k)),slots:[],choose:false,s:n*69621%2147483647||1};
   if(n>=DOG_FROM)g.hold=[0,0]; // sausages and buns waiting for a partner
   if(g.twist.includes('wait')){g.patience=[0,1,2,3].map(()=>PATIENCE);g.hearts=3;g.walk=[]}
   if(g.twist.includes('ice')){g.ice={lane:-1,on:false,need:0,gap:30,next:-1,s:n*48271%2147483647||1}}
@@ -83,6 +106,7 @@ function send(g,i){
 function step(g){ // belt advances one slot
   if(g.state!=='play')return;
   if(g.ice)tickIce(g);
+  if(g.calm>0)g.calm--;if(g.peek>0)g.peek--;
   g.belt.unshift(g.belt.pop());
   g.fresh=false;
   if(g.wait>0)g.wait--;
@@ -92,32 +116,39 @@ function step(g){ // belt advances one slot
     if(o&&g.belt[p]===o.t){g.belt[p]=null;o.n--;g.served++;g.events.push({s,t:o.t});if(g.patience)g.patience[s]=PATIENCE;if(g.ice&&g.ice.on&&!--g.ice.need)thaw(g);
       if(!o.n)g.seats[s]=g.queue.shift()||null}
   });
-  if(g.patience)g.seats.forEach((o,s)=>{ // impatient guests: an order kept waiting too long is cancelled and goes to the back of the queue
+  if(g.patience&&!(g.calm>0))g.seats.forEach((o,s)=>{ // impatient guests: an order kept waiting too long is cancelled and goes to the back of the queue
     if(!o||--g.patience[s]>0)return;
     g.queue.push(o);g.seats[s]=g.queue.shift();g.patience[s]=PATIENCE;g.hearts--;g.walk.push(s);
     if(!g.hearts){g.state='lost';g.why='walk'}
   });
   if(g.state!=='play')return;
   if(g.served===g.total){g.state='won';return}
+  if(g.earn)earnTick(g);
   const wanted=g.belt.some(x=>x!==null&&g.seats.some(o=>o&&o.t===x));
   g.idle=(!g.pending.length&&load(g)>=g.cap&&!wanted)?g.idle+1:0;
   g.jam=g.idle>3;
-  if(g.jam&&!g.boost.space&&!g.boost.clear)g.state='lost';
+  if(g.jam&&!['space','clear','dig'].some(k=>has(g,k)))g.state='lost';
 }
 function addSpace(g){ // booster: four more places on the belt
-  if(g.state!=='play'||!g.boost.space)return false;
-  g.boost.space=0;g.cap+=4;g.idle=0;g.jam=false;return true;
+  if(g.state!=='play'||!has(g,'space'))return false;
+  spend(g,'space');g.cap+=4;g.idle=0;g.jam=false;return true;
 }
 function clearBelt(g){ // booster: pieces no guest wants go back to the shortest lanes
-  if(g.state!=='play'||!g.boost.clear)return false;
+  if(g.state!=='play'||!has(g,'clear'))return false;
   const back=[];
   g.belt.forEach((t,i)=>{if(t!==null&&!g.seats.some(o=>o&&o.t===t)){back.push(t);g.belt[i]=null}});
   if(!back.length)return false;
   back.push(...back.filter(t=>t===DOG).map(()=>BUN)); // a hot dog goes back as a sausage and a bun
   back.sort().forEach((t,i,a)=>{if(i===0||a[i-1]!==t){const lane=g.lanes.filter((l,j)=>!frozen(g,j)).reduce((m,l)=>l.length<m.length?l:m);lane.push(...a.filter(v=>v===t))}});
-  g.boost.clear=0;g.idle=0;g.jam=false;g.fresh=false;return true;
+  spend(g,'clear');g.idle=0;g.jam=false;g.fresh=false;return true;
 }
-const stars=g=>1+g.boost.space+g.boost.clear; // 3 stars with no boosters used
+function dig(g,i){ // booster: the front run of a lane moves to the back
+  const l=g.lanes[i],r=runOf(l);if(g.state!=='play'||!has(g,'dig')||frozen(g,i)||r>=l.length)return false;
+  l.push(...l.splice(0,r));spend(g,'dig');g.idle=0;g.jam=false;return true}
+function calm(g){if(!has(g,'calm')||!usable(g,'calm'))return false;g.patience=g.patience.map(()=>PATIENCE);g.calm=TIMED;spend(g,'calm');return true}
+function icePick(g){if(!has(g,'pick')||!usable(g,'pick'))return false;thaw(g);spend(g,'pick');return true}
+function peek(g){if(!has(g,'peek')||!usable(g,'peek'))return false;g.peek=TIMED;spend(g,'peek');return true}
+const stars=g=>Math.max(1,3-g.used); // 3 stars with no boosters used
 </script>
 <script>
 const cv=document.getElementById('c');let x=cv.getContext('2d'),W=400,H=720;
@@ -202,7 +233,7 @@ const SFX={tap:()=>tone(520,.1,0,'triangle',.14,260),cook:n=>sizzle(.35+n*.15),d
   win:()=>[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.3,i*.11,'triangle',.16)),freeze:()=>[1568,2093,2637].forEach((f,i)=>tone(f,.25,i*.05,'sine',.07)),thaw:()=>tone(900,.3,0,'triangle',.06,1600),cancel:()=>[600,450].forEach((f,i)=>tone(f,.18,i*.12,'triangle',.12,f*.8)),lose:()=>[392,330,262].forEach((f,i)=>tone(f,.35,i*.18,'sawtooth',.07))};
 try{level=Math.max(1,+localStorage.getItem('sushi-level')||1)}catch(e){}
 reached=Math.max(level,1,...Object.keys(best).map(n=>+n+1));
-function start(n){level=n;g=newGame(n);flies=[];drops=[];walked.fill(0);acc=0;wasState='play';wasJam=false;try{localStorage.setItem('sushi-level',n)}catch(e){}}
+function start(n){level=n;g=newGame(n);flies=[];drops=[];walked.fill(0);digMode=false;toast=null;if(g.earn&&!load_('kitchen-earn-seen',false))g.introEarn=true;acc=0;wasState='play';wasJam=false;try{localStorage.setItem('sushi-level',n)}catch(e){}}
 function seatPos(s){const p=path(SEAT[s]/SLOTS);return[p[0]<200?40:360,p[1]<304?100:508]}
 const LOOK=[
  {skin:'#ffd4ae',hair:'#f4bc3c',top:'#2f9c9a',kind:'bun'},
@@ -326,7 +357,7 @@ function kitchen(f){
   if(serving){const p=path((f-1)/SLOTS),q=Math.min(f*1.15,1);sushi(g.belt[0],200+(p[0]-200)*q,396+(p[1]-396)*q-Math.sin(q*3.14)*14,.7+.16*q)}
   for(const d of drops){const q=Math.max(0,Math.min(1,d.k));if(d.k>0)food(d.t,d.a+(200-d.a)*q,584+(397-584)*q-Math.sin(q*3.14)*60,1)}
 }
-const cheer=[0,0,0,0],walked=[0,0,0,0];let wasFrozen=false;
+const cheer=[0,0,0,0],walked=[0,0,0,0];let wasFrozen=false,digMode=false,toast=null;
 function draw(f){
   room();for(const a of[126,274]){x.save();x.translate(a,0);x.scale(.7,.7);lamp(0);x.restore();}
   rr(142,10,116,38,19,'#6b3a20',INK,2);el(163,29,11,11,'#7cc54a','#fff',2);line([158,29,162,33,169,25],'#fff',2.5);text(g.served+' / '+g.total,212,30,19,'#fff7e8');
@@ -351,13 +382,13 @@ function draw(f){
   rr(82,396,236,30,0,grad(396,426,'#f4f7fa','#aeb8c4'),INK,2);
   x.restore();
   for(let i=0;i<4;i++){
-    const o=g.seats[i],pk=g.patience&&o?g.patience[i]/PATIENCE:1;person(i,cheer[i]>0||!o,pk<.3&&g.state==='play');
+    const o=g.seats[i],pk=g.patience&&o?g.patience[i]/PATIENCE:1;person(i,cheer[i]>0||!o,pk<.3&&g.state==='play'&&!(g.calm>0));
     const[a,b]=seatPos(i),d=a<200?1:-1,bx=a+57*d,by=b<300?b-19:b+7;
     shape(`M${bx-22*d} ${by+4} L${bx-37*d} ${by+19} L${bx-12*d} ${by+18}Z`,'#fffdf7',INK,2.5);
     rr(bx-29,by-23,58,46,19,'#fffdf7',INK,2.5);rr(bx-24,by+2,20,22,0,null);
     if(o){sushi(o.t,bx-6,by-2,.92);text(o.n,bx+16,by+10,22,'#fff',0,INK)}
     else text('Yum!',bx,by+1,18,'#d8443c');
-    if(g.patience&&o){const w=pk<.25&&g.state==='play'?Math.sin(prev/60)*1.5:0;clock(bx+25*d+w,by-21,10,pk)}
+    if(g.patience&&o){const w=pk<.25&&g.state==='play'?Math.sin(prev/60)*1.5:0;clock(bx+25*d+(g.calm>0?0:w),by-21,10,pk,g.calm>0?'#6fb8d8':0)}
     if(walked[i]>0){const k=1-walked[i]/1.4;x.save();x.globalAlpha=Math.min(1,walked[i]*2);const ty=b<300?by+30+k*10:by-50-k*14;rr(bx-40,ty,80,24,12,'#fff',INK,2);text('Cancelled!',bx,ty+12,14,'#d8343c');x.restore()}
   }
   kitchen(f);
@@ -376,15 +407,18 @@ function draw(f){
     let head=1;while(head<l.length&&l[head]===l[0])head++;
     if(l.length)rr(a+5,570,62,Math.min(head,4)*27+1,11,'#ffeab0');
     else line([a+26,622,a+33,630,a+47,614],'rgba(255,240,210,.55)',4);
-    for(let j=Math.min(l.length,4)-1;j>=0;j--){if(j>=head&&g.twist.includes('lids'))cloche(a+36,584+j*27,.8);else food(l[j],a+36,584+j*27,.9)}
+    for(let j=Math.min(l.length,4)-1;j>=0;j--){if(j>=head&&g.twist.includes('lids')&&!(g.peek>0))cloche(a+36,584+j*27,.8);else food(l[j],a+36,584+j*27,.9)}
     if(frozen(g,i))iceBlock(a,g.ice.need);
     else if(g.ice&&!g.ice.on&&g.ice.gap<=WARN&&g.ice.next===i&&g.state==='play')frost(a);
+    if(digMode&&!frozen(g,i)&&runOf(l)<l.length)rr(a+1,565,70,116,15,null,'rgba(140,85,196,'+(.6+.4*Math.sin(prev/120))+')',4);
     if(l.length>4){rr(a+46,668,30,17,8,'#fff6e2',INK,1.5);text('+'+(l.length-4),a+61,677,11)}
   });
-  booststrip();
+  if(g.earn)earnStrip();else booststrip();
   if(screen==='title')panel('Kitchen Loop','Tap a lane to give the chef her','ingredients. She cooks the dishes for','your guests. Don’t jam the belt!','Play');
   else if(screen==='map')map();
   else if(g.intro)challengePanel();
+  else if(g.introEarn)earnIntro();
+  else if(g.earn&&g.earn.choose&&g.state==='play')pickPanel();
   else if(g.state==='won')endPanel('All served!',stars(g),'Next');
   else if(g.state==='lost')endPanel(g.why==='walk'?'Guests left':'Belt jammed',0,'Retry');
 }
@@ -392,8 +426,46 @@ function speakerIcon(){shape('M-7 -3 h4 l5 -4 v14 l-5 -4 h-4Z',INK);if(muted)lin
 function speaker(a,b){el(a,b,13,13,'#fff6e2',INK,2);shape(`M${a-7} ${b-3} h4 l5 -4 v14 l-5 -4 h-4Z`,INK);if(muted)line([a-8,b+8,a+8,b-8],'#d8343c',3);else curve(a+4,b-4,a+8,b,a+4,b+4,INK,1.8)}
 function boostIcon(k){
   if(k==='space'){line([-6,0,6,0],'#fff',3.5);line([0,-6,0,6],'#fff',3.5)}
+  else if(k==='dig'){line([0,-7,0,5],'#fff',3.2);line([-5,1,0,6,5,1],'#fff',3.2)}
+  else if(k==='calm'){rr(-5,-6,3.5,12,1.5,'#fff');rr(1.5,-6,3.5,12,1.5,'#fff')}
+  else if(k==='pick'){line([-6,6,5,-5],'#fff',3);curve(-2,-8,6,-7,8,1,'#fff',3)}
+  else if(k==='peek'){shape('M-8 0 Q0 -8 8 0 Q0 8 -8 0Z',null,'#fff',2.2);el(0,0,2.6,2.6,'#fff')}
   else{curve(-6,2,-5,-8,4,-5,'#fff',3);shape('M1 -9 L8 -4 L0 -1Z','#fff');curve(6,-1,5,8,-4,5,'#fff',3);shape('M-1 9 L-8 4 L0 1Z','#fff')}
 }
+const SLOT_X=[8,138,268];
+function earnStrip(){
+  const e=g.earn,pulse=g.jam?1+Math.sin(prev/90)*.05:1;
+  for(let i=0;i<3;i++){const sl=e.slots[i],cx=SLOT_X[i]+62;x.save();x.translate(cx,701);
+    if(!sl){ // still filling: a progress bar towards this slot
+      const from=i?e.at[i-1]:0,k=i===e.slots.length&&!e.choose?Math.max(0,Math.min(1,(g.served-from)/(e.at[i]-from))):0;
+      rr(-62,-15,124,30,15,'#7a4a2e',INK,2);if(k>0)rr(-60,-13,Math.max(26,120*k),26,13,'#c98a4a');
+      text(i?'Bonus ?':'Your pick',0,1,14,'#fff4dc',0,INK)}
+    else{const on=!sl.used,ok=on&&usable(g,sl.k),act=digMode&&sl.k==='dig'&&on,tm=sl.k==='calm'&&g.calm>0?g.calm:sl.k==='peek'&&g.peek>0?g.peek:0;
+      const fix=on&&g.jam&&['space','clear','dig'].includes(sl.k);if(fix||act)x.scale(pulse*(act?1.04:1),pulse*(act?1.04:1));
+      x.globalAlpha=on?(ok?1:.6):tm?.9:.35;rr(-62,-15,124,30,15,act?'#e9dcff':'#fff4dc',act?'#8c55c4':INK,act?3:2);
+      el(-46,0,11,11,on?'#8c55c4':'#9a918a',INK,1.5);x.save();x.translate(-46,0);x.scale(.85,.85);boostIcon(sl.k);x.restore();
+      text(sl.used?(tm?Math.ceil(tm*.17)+'s':'Used'):BOOST[sl.k][1],8,1,sl.used&&!tm?13:15,sl.used&&!tm?'#8a6a55':INK);
+      if(sl.used&&!tm){line([40,0,44,4,51,-4],'#5f9c34',2.5)}}
+    x.restore()}
+  if(g.got){toast={k:g.got,t:1.8};g.got=null}
+  if(g.jam&&g.state==='play'){rr(108,500,184,26,13,'#fff2b0',INK,2);text('Jammed! Use a booster',200,514,14,'#b8232f')}
+  else if(digMode&&g.state==='play'){rr(108,500,184,26,13,'#e9dcff',INK,2);text('Tap a lane to dig',200,514,14,'#5d2f93')}
+  else if(toast&&toast.t>0){x.save();x.globalAlpha=Math.min(1,toast.t*3);rr(90,440,220,30,15,'#fff4dc',INK,2);el(110,455,10,10,'#8c55c4',INK,1.4);x.save();x.translate(110,455);x.scale(.75,.75);boostIcon(toast.k);x.restore();text('Bonus: '+BOOST[toast.k][0]+'!',210,456,15,'#5d2f93');x.restore()}
+}
+function pickRows(){const P=boostPool(g);return P.map((k,i)=>[k,64,268+i*58,272,48])}
+function pickPanel(){
+  const R=pickRows(),h=R.length*58+118;dim('rgba(50,22,8,.62)');rr(44,206,312,h,28,'#fff4dc',INK,4);
+  rr(80,184,240,54,18,grad(184,238,'#7cc54a','#4f8a2a'),INK,3);text('Booster earned!',200,212,26,'#fff',0,INK);
+  text('Pick one. The next two are a surprise!',200,252,14,'#7a4a34');
+  for(const[k,a,b,w,hh]of R){rr(a,b,w,hh,16,'#fff',INK,2);el(a+26,b+hh/2,14,14,'#8c55c4',INK,1.5);x.save();x.translate(a+26,b+hh/2);boostIcon(k);x.restore();
+    text(BOOST[k][0],a+50,b+16,16,INK,'left');x.font='600 13px Fredoka,ui-rounded,system-ui,sans-serif';x.fillStyle='#7a4a34';x.textAlign='left';x.fillText(BOOST[k][2],a+50,b+34)}}
+function earnIntro(){
+  dim('rgba(50,22,8,.62)');rr(44,200,312,300,28,'#fff4dc',INK,4);rr(54,210,292,280,20,null,'#e8b968',2);
+  rr(80,178,240,54,18,grad(178,232,'#7cc54a','#4f8a2a'),INK,3);text('New: boosters',200,206,26,'#fff',0,INK);
+  const L=['From now on you start with none.','Serve dishes to fill the three','booster slots at the bottom.','You pick the first booster.','The other two are a surprise!'];
+  L.forEach((q,i)=>{x.font='600 16px Fredoka,ui-rounded,system-ui,sans-serif';x.fillStyle=i===4?'#5d2f93':'#7a4a34';x.textAlign='center';x.textBaseline='middle';x.fillText(q,200,262+i*26)});
+  for(let i=0;i<3;i++){rr(76+i*86,392,76,22,11,'#7a4a2e',INK,1.5);rr(78+i*86,394,[60,30,0][i],18,9,'#c98a4a')}
+  button(110,432,180,48,'Got it',22)}
 function booststrip(){
   const pulse=g.jam?1+Math.sin(prev/90)*.05:1;
   for(const[a,k,label,left]of[[8,'space','Extra space',g.boost.space],[203,'clear','Clear belt',g.boost.clear]]){
@@ -438,8 +510,8 @@ function iceBlock(a,need){const k=need/MELT;
   if(need<MELT)line([a+40,568,a+30,590,a+44,604,a+34,622],'rgba(255,255,255,.95)',2);if(need<MELT-1)line([a+64,600,a+50,612,a+56,630],'rgba(255,255,255,.95)',2);if(need<2)line([a+8,640,a+24,632,a+20,652],'rgba(255,255,255,.95)',2);
   snowflake(a+36,606,11,'#5aa6c8');
   rr(a+8,628,56,24,12,'#fff',INK,1.5);el(a+21,640,8,8,'#7cc54a','#fff',1.5);line([a+17,640,a+20,643,a+25,637],'#fff',2);text('×'+need,a+46,641,14,'#2f7fa6')}
-function clock(a,b,r,k){ // patience pie: k = share of patience left
-  const c=k>.5?'#6db33a':k>.25?'#f0a91c':'#e5503f';el(a,b,r,r,'#fff',INK,1.6);
+function clock(a,b,r,k,col){ // patience pie: k = share of patience left
+  const c=col||(k>.5?'#6db33a':k>.25?'#f0a91c':'#e5503f');el(a,b,r,r,'#fff',INK,1.6);
   x.beginPath();x.moveTo(a,b);x.arc(a,b,r-2.5,-Math.PI/2,-Math.PI/2+Math.PI*2*k);x.closePath();x.fillStyle=c;x.fill()}
 function heart(a,b,r,on){shape(`M${a} ${b+r*.9} C${a-r*1.6} ${b-r*.1} ${a-r*.9} ${b-r*1.3} ${a} ${b-r*.45} C${a+r*.9} ${b-r*1.3} ${a+r*1.6} ${b-r*.1} ${a} ${b+r*.9}Z`,on?'#e8454f':'#c9b9a8',INK,1.6);if(on)el(a-r*.45,b-r*.45,r*.22,r*.16,'rgba(255,255,255,.8)')}
 function twistIcon(k,a,b){
@@ -464,8 +536,11 @@ function challengePanel(){
 function panel(h,a,b,c,btn){dim('rgba(50,22,8,.62)');rr(44,222,312,262,28,'#fff4dc',INK,4);rr(54,232,292,242,20,null,'#e8b968',2);
   rr(80,200,240,54,18,grad(200,254,'#ee5a4f','#b52b29'),INK,3);text(h,200,229,29,'#fff',0,INK);
   [0,1,5].forEach((t,i)=>sushi(t,146+i*54,286,1.25));[a,b,c].forEach((q,i)=>text(q,200,326+i*23,17));button(110,408,180,48,btn,22)}
-function tapLane(i){if(screen!=='game'||g.state!=='play'||g.intro)return;const t=g.lanes[i][0],m=send(g,i);if(m){SFX.tap();SFX.cook(m)}for(let j=0;j<m;j++)drops.push({t,a:44+i*78,k:-j*.25})}
-function booster(k){if(screen==='game'&&!g.intro&&(k==='space'?addSpace:clearBelt)(g))SFX.boost()}
+function tapLane(i){if(screen!=='game'||g.state!=='play'||(g.intro||g.introEarn||(g.earn&&g.earn.choose)))return;if(digMode){if(dig(g,i)){SFX.boost();digMode=false}return}const t=g.lanes[i][0],m=send(g,i);if(m){SFX.tap();SFX.cook(m)}for(let j=0;j<m;j++)drops.push({t,a:44+i*78,k:-j*.25})}
+function booster(k){if(screen!=='game'||(g.intro||g.introEarn||(g.earn&&g.earn.choose)))return;
+  if(k==='dig'){if(has(g,'dig')&&usable(g,'dig'))digMode=!digMode;return}
+  digMode=false;if(({space:addSpace,clear:clearBelt,calm,pick:icePick,peek})[k](g))SFX.boost()}
+function useSlot(i){const sl=g.earn.slots[i];if(sl&&!sl.used)booster(sl.k)}
 function openMap(){page=Math.floor((level-1)/20);screen='map'}
 function playLevel(n){start(n);screen='game'}
 const mapXY=i=>[74+(i%4)*84,200+Math.floor(i/4)*84];
@@ -477,11 +552,14 @@ function tapAt(a,b){
     if(dot(60,640,28)&&page>0)page--;else if(dot(340,640,28)&&(page+1)*20<reached)page++;else if(dot(367,37,22))toggleSound();
     return}
   if(g.intro){g.intro=false;SFX.tap();return}
+  if(g.introEarn){g.introEarn=false;save('kitchen-earn-seen',true);SFX.tap();return}
+  if(g.earn&&g.earn.choose&&g.state==='play'){for(const[k,l,t,w,h]of pickRows())if(box(l,t,w,h)){pickBoost(g,k);SFX.boost();return}return}
   if(g.state==='won'){if(box(60,420,130,48))openMap();else if(box(210,420,130,48))playLevel(level+1);return}
   if(g.state==='lost'){if(box(60,420,130,48))openMap();else if(box(210,420,130,48))playLevel(level);return}
   if(box(8,8,106,42))openMap();
   else if(dot(334,29,19))playLevel(level);
   else if(dot(374,29,19))toggleSound();
+  else if(g.earn&&b>=684&&b<=718){for(let i=0;i<3;i++)if(box(SLOT_X[i],684,124,34))useSlot(i)}
   else if(box(8,684,189,34))booster('space');
   else if(box(203,684,189,34))booster('clear');
   else if(b>562&&b<682)tapLane(Math.max(0,Math.min(4,Math.floor((a-5)/78))));
@@ -490,12 +568,12 @@ function toggleSound(){muted=!muted;save('kitchen-muted',muted)}
 cv.addEventListener('pointerdown',e=>{audio();const r=cv.getBoundingClientRect();tapAt((e.clientX-r.left-V.ox)/V.s,(e.clientY-r.top-V.oy)/V.s)});
 addEventListener('keydown',e=>{audio();
   if(e.key>='1'&&e.key<='5')tapLane(e.key-1);
-  else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(screen==='title')openMap();else if(screen==='map')playLevel(Math.min(level,reached));else if(g.intro)g.intro=false;else if(g.state==='won')playLevel(level+1);else if(g.state==='lost')playLevel(level)}
+  else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(screen==='title')openMap();else if(screen==='map')playLevel(Math.min(level,reached));else if(g.intro)g.intro=false;else if(g.introEarn){g.introEarn=false;save('kitchen-earn-seen',true)}else if(g.state==='won')playLevel(level+1);else if(g.state==='lost')playLevel(level)}
   else if(e.key==='m')openMap()});
 const lastOrder=[];
 function frame(t){
   const dt=Math.min(.05,(t-prev)/1000||0);prev=t;
-  if(screen==='game'&&g.state==='play'&&!g.intro){const T=g.pending.length?.15:.17;acc+=dt/T;while(acc>=1){acc--;step(g)}}
+  if(screen==='game'&&g.state==='play'&&!(g.intro||g.introEarn||(g.earn&&g.earn.choose))){const T=g.pending.length?.15:.17;acc+=dt/T;while(acc>=1){acc--;step(g)}}
   for(const e of g.events){flies.push({s:e.s,t:e.t,k:0});cheer[e.s]=.5;const o=g.seats[e.s];SFX.ding();if(!o||o!==lastOrder[e.s])SFX.order();lastOrder[e.s]=o}
   if(!g.events.length)g.seats.forEach((o,i)=>lastOrder[i]=o);g.events.length=0;
   if(g.walk&&g.walk.length){for(const s of g.walk)walked[s]=1.4;if(g.state==='play')SFX.cancel();g.walk.length=0}
@@ -504,7 +582,7 @@ function frame(t){
   if(g.state!==wasState){wasState=g.state;
     if(g.state==='won'){SFX.win();best[level]=Math.max(best[level]||0,stars(g));reached=Math.max(reached,level+1);save('kitchen-stars',best);try{localStorage.setItem('sushi-level',level+1)}catch(e){}}
     if(g.state==='lost')SFX.lose()}
-  drops.forEach(d=>d.k+=dt*4.5);drops=drops.filter(d=>d.k<1);flies.forEach(q=>q.k+=dt*4);flies=flies.filter(q=>q.k<1);cheer.forEach((v,i)=>cheer[i]=v-dt);walked.forEach((v,i)=>walked[i]=v-dt);
+  drops.forEach(d=>d.k+=dt*4.5);drops=drops.filter(d=>d.k<1);flies.forEach(q=>q.k+=dt*4);flies=flies.filter(q=>q.k<1);cheer.forEach((v,i)=>cheer[i]=v-dt);walked.forEach((v,i)=>walked[i]=v-dt);if(toast)toast.t-=dt;
   draw(g.state==='play'?Math.min(acc,1):1);requestAnimationFrame(frame);
 }
 start(level);requestAnimationFrame(frame);
