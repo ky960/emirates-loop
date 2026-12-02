@@ -21,7 +21,7 @@
 html,body{height:100%;overflow:hidden}
 body{background:var(--wood);color:var(--ink);display:flex;align-items:center;justify-content:center;margin:0}
 #safe{position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
-canvas{display:block;border-radius:18px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+canvas{display:block;border-radius:18px;touch-action:none;position:relative;z-index:1;-webkit-tap-highlight-color:transparent;user-select:none}
 canvas:focus-visible{outline:3px solid var(--ink)}
 </style>
 </head>
@@ -498,6 +498,7 @@ function kitchen(f){
 }
 const cheer=[0,0,0,0],walked=[0,0,0,0];let wasFrozen=false,toast=null;
 function draw(f){
+  if(screen==='map'&&map3dState==='ready'){x.save();x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);x.restore();map3dHeader();return}
   if(truck())street();else{room();for(const a of[126,274]){x.save();x.translate(a,0);x.scale(.7,.7);lamp(0);x.restore();}}
   rr(142,10,116,38,19,'#6b3a20',INK,2);el(163,29,11,11,'#7cc54a','#fff',2);line([158,29,162,33,169,25],'#fff',2.5);text(g.served+' / '+g.total,212,30,19,'#fff7e8');
   if(g.hearts!==undefined){rr(160,54,80,24,12,'rgba(255,255,255,.75)',INK,1.5);for(let k=0;k<3;k++)heart(178+k*22,66,7.5,k<g.hearts)}
@@ -766,8 +767,22 @@ function tapLane(i){if(screen!=='game'||g.state!=='play'||paused())return;if(g.r
 function booster(k){if(screen!=='game'||paused())return;
   if(({space:addSpace,clear:clearBelt,rush,calm,pick:icePick,peek})[k](g))SFX.boost()}
 function useSlot(i){const sl=g.earn.slots[i];if(sl&&!sl.used)booster(sl.k)}
-function openMap(){page=Math.floor((level-1)/20);screen='map'}
-function playLevel(n){start(n);screen='game'}
+// the 3D level map lives in map3d.js and loads the first time the map opens; until then (or if the phone can't do 3D) the 2D map shows
+let map3d=null,map3dState='idle',mdrag=null;
+const ZONE_NAMES=[[1,'The Diner'],[15,'Challenge Lane'],[30,'Double Trouble'],[41,'Booster Bay'],[45,'Food Truck Park'],[55,'Bird Park'],[61,'Ice Cream Corner'],[75,'The Grand Mix']];
+const zoneName=n=>{let z=ZONE_NAMES[0][1];for(const[f,name]of ZONE_NAMES)if(n>=f)z=name;return z};
+function load3d(){if(map3dState!=='idle')return;map3dState='loading';
+  import('./map3d.js').then(m=>{map3d=m.create({reached:()=>reached,best:()=>best,level:()=>level,top:()=>Math.max(102,Math.ceil((reached+3)/3)*3)});map3dState='ready';if(screen==='map')map3d.show(Math.min(level,reached))})
+  .catch(e=>{map3dState='failed';console.warn('3D map unavailable',e)})}
+function openMap(){page=Math.floor((level-1)/20);screen='map';load3d();if(map3dState==='ready')map3d.show(Math.min(level,reached))}
+function playLevel(n){start(n);screen='game';if(map3d)map3d.hide()}
+function map3dHeader(){
+  rr(V.x0-4,V.y0-4,V.x1-V.x0+8,132-(V.y0-4),0,grad(V.y0,132,'rgba(29,82,84,.97)','rgba(22,63,65,.92)'));line([V.x0,133,V.x1,133],'rgba(0,0,0,.25)',3);
+  shape('M70 34 L330 34 L344 52 L330 70 L70 70 L56 52Z',grad(34,70,'#ff6b70','#c62832'),INK,2.5);for(const d of[-1,1])shape(`M${200+d*130} 40 L${200+d*156} 40 L${200+d*146} 52 L${200+d*156} 64 L${200+d*130} 64Z`,'#9e1f2a',INK,2);
+  text('Kitchen Loop',200,52,26,'#fff',0,INK);
+  rr(70,84,112,30,15,'#fff4dc',INK,2);star(90,99,9,true);text(String(Object.values(best).reduce((p,q)=>p+q,0)),134,99,17,INK);
+  rr(190,84,150,30,15,'#fff4dc',INK,2);text(zoneName(reached),265,99,13,'#8c55c4');speaker(367,99);
+  x.save();x.globalAlpha=.85;rr(115,V.y1-42,170,26,13,'rgba(23,60,62,.85)');text('Swipe · tap a level',200,V.y1-29,13,'#fff4dc');x.restore()}
 const mapXY=i=>[74+(i%4)*84,200+Math.floor(i/4)*84];
 function tapAt(a,b){
   const box=(l,t,w,h)=>a>=l&&a<=l+w&&b>=t&&b<=t+h,dot=(p,q,r)=>Math.hypot(a-p,b-q)<=r;
@@ -795,7 +810,16 @@ function tapAt(a,b){
   else if(b>562&&b<682)tapLane(Math.max(0,Math.min(4,Math.floor((a-5)/78))));
 }
 function toggleSound(){muted=!muted;save('kitchen-muted',muted)}
-cv.addEventListener('pointerdown',e=>{audio();const r=cv.getBoundingClientRect();tapAt((e.clientX-r.left-V.ox)/V.s,(e.clientY-r.top-V.oy)/V.s)});
+cv.addEventListener('pointerdown',e=>{audio();const r=cv.getBoundingClientRect(),a=(e.clientX-r.left-V.ox)/V.s,b=(e.clientY-r.top-V.oy)/V.s;
+  if(screen==='map'&&map3dState==='ready'){mdrag={x:e.clientX,y:e.clientY,ly:e.clientY,lt:performance.now(),v:0,moved:0,a,b};map3d.stop();try{cv.setPointerCapture(e.pointerId)}catch(_){}return}
+  tapAt(a,b)});
+cv.addEventListener('pointermove',e=>{if(!mdrag)return;const dy=e.clientY-mdrag.ly,now=performance.now();mdrag.moved=Math.max(mdrag.moved,Math.hypot(e.clientX-mdrag.x,e.clientY-mdrag.y));
+  if(mdrag.moved>=8)map3d.drag(dy);mdrag.v=dy/Math.max(1,now-mdrag.lt)*1000;mdrag.ly=e.clientY;mdrag.lt=now});
+cv.addEventListener('pointerup',e=>{if(!mdrag)return;const d=mdrag;mdrag=null;
+  if(d.moved<8){if(Math.hypot(d.a-367,d.b-99)<24)return toggleSound();if(d.b<134)return;const n=map3d.pick(e.clientX,e.clientY);if(n&&n<=reached)playLevel(n)}
+  else if(performance.now()-d.lt<80)map3d.fling(d.v)});
+cv.addEventListener('pointercancel',()=>{mdrag=null});
+cv.addEventListener('wheel',e=>{if(screen==='map'&&map3dState==='ready'){e.preventDefault();map3d.scrollBy(-e.deltaY)}},{passive:false});
 addEventListener('keydown',e=>{audio();
   if(e.key>='1'&&e.key<='5')tapLane(e.key-1);
   else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(screen==='title')openMap();else if(screen==='map')playLevel(Math.min(level,reached));else if(g.introTruck){g.introTruck=false;save('kitchen-truck-seen',true)}else if(g.introBirds){g.introBirds=false;save('kitchen-birds-seen',true)}else if(g.introIce){g.introIce=false;save('kitchen-ice-seen',true)}else if(g.intro)g.intro=false;else if(g.introEarn)g.introEarn=false;else if(g.state==='won')playLevel(level+1);else if(g.state==='lost')playLevel(level)}
@@ -817,7 +841,7 @@ function frame(t){
     if(g.state==='won'){SFX.win();best[level]=Math.max(best[level]||0,stars(g));reached=Math.max(reached,level+1);save('kitchen-stars',best);try{localStorage.setItem('sushi-level',level+1)}catch(e){}}
     if(g.state==='lost')SFX.lose()}
   drops.forEach(d=>d.k+=dt*4.5);drops=drops.filter(d=>d.k<1);flies.forEach(q=>q.k+=dt*4);flies=flies.filter(q=>q.k<1);cheer.forEach((v,i)=>cheer[i]=v-dt);walked.forEach((v,i)=>walked[i]=v-dt);if(toast)toast.t-=dt;
-  draw(g.state==='play'?Math.min(acc,1):1);requestAnimationFrame(frame);
+  draw(g.state==='play'?Math.min(acc,1):1);if(screen==='map'&&map3dState==='ready')map3d.render();requestAnimationFrame(frame);
 }
 start(level);requestAnimationFrame(frame);
 </script>
