@@ -70,6 +70,8 @@ const W=90,H=150,CS=4;
 const EMPTY=0,WALL=1,STONE=2,WATER=3,LAVA=4,COIN=5;
 const HERO_W=7,HERO_H=12,FOE_W=9,FOE_H=8,CHEST_W=10,CHEST_H=8;
 
+// the random stream lives in the game state (S.rs), so a state can be copied and replayed exactly
+function rnd(){let a=S.rs=S.rs+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
 function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 
 // ---------- levels ----------
@@ -201,7 +203,7 @@ function load(n,seed){
   const levers=(L.levers||[]).map(l=>({x:l[0],y:l[1],on:false,t:0}));
   const ent=(c,w,h)=>({x:c[0]-w/2,y:c[1]-h,w,h,vx:0,vy:0,ground:false,alive:true,t:0,face:1});
   let coins=0;for(let i=0;i<g.length;i++)if(g[i]===COIN)coins++;
-  S={n,L,g,age:new Uint16Array(W*H),stamp:new Uint32Array(W*H),mask:new Uint8Array(W*H),T:0,rnd:mulberry(seed??(n*977+5)),
+  S={n,L,g,age:new Uint16Array(W*H),stamp:new Uint32Array(W*H),mask:new Uint8Array(W*H),T:0,rs:seed??(n*977+5),
      walls,pins,gates,levers,hero:ent(L.hero,HERO_W,HERO_H),chest:{...ent(L.chest,CHEST_W,CHEST_H),open:0},
      foes:(L.foes||[]).map(f=>({...ent(f,FOE_W,FOE_H),dead:0,face:-1})),
      boulders:(L.boulders||[]).map(b=>({x:b.x-b.r,y:b.y-b.r,w:b.r*2,h:b.r*2,r:b.r,vy:0,rope:b.rope?{x:b.rope[0],y:b.rope[1],cut:false}:null,state:b.rope?'hang':'fall',spin:0})),
@@ -223,7 +225,7 @@ function solid(x,y){if(x<0||x>=W||y>=H)return true;if(y<0)return false;const c=S
 function open(x,y){if(x<0||x>=W||y<0||y>=H)return false;const k=idx(x,y);return S.g[k]===EMPTY&&!S.mask[k]}
 
 function stepFluids(){
-  const g=S.g,st=S.stamp,age=S.age,R=S.rnd;const T=++S.T;
+  const g=S.g,st=S.stamp,age=S.age,R=rnd;const T=++S.T;
   const mv=(k,k2,keep)=>{g[k2]=g[k];g[k]=EMPTY;st[k2]=T;age[k2]=keep?age[k]+1:0;age[k]=0};
   for(let y=H-1;y>=0;y--){
     const ltr=(y+T)&1;
@@ -332,7 +334,7 @@ function tick(){
     const kill=e=>e.alive&&overlap(b,e,.5)&&b.vy+v>.3;
     for(const f of S.foes)if(kill(f)){f.alive=false;f.dead=1;f.how='crush';S.sfx.push('crush')}
     if(kill(h)){h.alive=false;end('lose','The rock landed on the explorer.')}
-    if(landed&&v>.5){b.state='gone';S.sfx.push('thud');for(let i=0;i<18;i++)S.fx.push({k:'rock',x:(b.x+b.r)*CS,y:(b.y+b.h)*CS-4,vx:(S.rnd()-.5)*3,vy:-S.rnd()*3,t:0,life:50})}
+    if(landed&&v>.5){b.state='gone';S.sfx.push('thud');for(let i=0;i<18;i++)S.fx.push({k:'rock',x:(b.x+b.r)*CS,y:(b.y+b.h)*CS-4,vx:(rnd()-.5)*3,vy:-rnd()*3,t:0,life:50})}
   }
   // monsters
   for(const f of S.foes){
@@ -350,7 +352,7 @@ function tick(){
       if(h.wait>0)h.wait--;
       else{const c=S.chest,dx=(c.x+c.w/2)-(h.x+h.w/2);h.moving=false;if(h.ground&&Math.abs(dx)>1){if(walk(h,Math.sign(dx),wet(h)?.22:.32)){h.moving=true;h.t++}}}
       // coins
-      cellsIn(h,(x,y,k)=>{if(S.g[k]===COIN){S.g[k]=EMPTY;S.got++;if(S.got%6===0)S.sfx.push('coin');S.fx.push({k:'spark',x:x*CS,y:y*CS,vx:(S.rnd()-.5),vy:-1-S.rnd(),t:0,life:22})}});
+      cellsIn(h,(x,y,k)=>{if(S.g[k]===COIN){S.g[k]=EMPTY;S.got++;if(S.got%6===0)S.sfx.push('coin');S.fx.push({k:'spark',x:x*CS,y:y*CS,vx:(rnd()-.5),vy:-1-rnd(),t:0,life:22})}});
       if(reach(h,S.chest)){S.chest.open=1;end('win','')}
     }
   }else if(h.how!=='burn')fall(h);
@@ -372,7 +374,31 @@ function cut(i){const b=S.boulders[i];if(!b||b.state!=='hang'||S.status!=='play'
 function stars(){if(!S.coins)return 3;const f=S.got/S.coins;return f>=.6?3:f>=.25?2:1}
 
 // headless check used by tests: actions [{at:tick,pin:i}|{at:tick,rope:i}]
-window.PF={LEVELS,state:()=>S,simulate(n,actions,max=2400,seed){load(n,seed);const a=[...actions].sort((p,q)=>p.at-q.at);let i=0;
+// Solver: explores every sequence of moves (pins, ropes, lever flips), one move every `gap` ticks, pruning
+// as soon as the explorer dies. Reports the shortest win and the chance that a player tapping at random wins
+// (at every step they pick uniformly between waiting for the end and each move still possible).
+function movesNow(flips){const m=[];
+  S.pins.forEach((p,i)=>{if(p.state==='in'&&!blocker(p))m.push({pin:i})});
+  S.boulders.forEach((b,i)=>{if(b.state==='hang')m.push({rope:i})});
+  S.levers.forEach((l,i)=>{if((l.n||0)<flips)m.push({lever:i})});return m}
+function applyMove(m){if(m.pin!=null)return pull(m.pin);if(m.rope!=null)return cut(m.rope);const l=S.levers[m.lever];l.n=(l.n||0)+1;return flip(m.lever)}
+function solve(n,o={}){
+  const gap=o.gap||150,tail=o.tail||700,flips=o.flips||3,maxDepth=o.maxDepth||8,maxNodes=o.maxNodes||6000;
+  load(n,o.seed||7);let nodes=0,best=null,wins=0,cut_=false;
+  const run=t=>{for(let i=0;i<t&&S.status==='play';i++)tick()};
+  const name=m=>m.pin!=null?'p'+m.pin:m.rope!=null?'r'+m.rope:'l'+m.lever;
+  const win=seq=>{wins++;if(!best||seq.length<best.length)best=seq.slice()};
+  function rec(depth,seq){
+    if(++nodes>maxNodes){cut_=true;return 0}
+    S.fx.length=0;S.sfx.length=0;const base=structuredClone(S);
+    run(tail);let sum=0,cnt=1;if(S.status==='win'){sum=1;win(seq)}
+    if(depth<maxDepth){S=structuredClone(base);const opts=movesNow(flips);
+      for(const m of opts){S=structuredClone(base);if(!applyMove(m))continue;run(gap);cnt++;
+        if(S.status==='win'){sum++;win([...seq,m])}else if(S.status==='play')sum+=rec(depth+1,[...seq,m])}}
+    S=base;return sum/cnt}
+  const p=rec(0,[]);
+  return{p,shortest:best?best.length:0,solution:best?best.map(name).join(' '):'',actions:best?best.map((m,i)=>({...m,at:1+i*gap})):null,wins,nodes,capped:cut_,gap}}
+window.PF={LEVELS,state:()=>S,solve,load,simulate(n,actions,max=2400,seed){load(n,seed);const a=[...actions].sort((p,q)=>p.at-q.at);let i=0;
   while(S.tick<max&&S.status==='play'){while(i<a.length&&a[i].at<=S.tick){const q=a[i++];q.pin!=null?pull(q.pin):q.lever!=null?flip(q.lever):cut(q.rope)}tick()}
   return{status:S.status,why:S.why,tick:S.tick,coins:S.got,of:S.coins}}};
 

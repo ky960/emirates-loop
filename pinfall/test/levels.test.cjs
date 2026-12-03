@@ -29,6 +29,8 @@ const CASES=[
  ['Bait and switch','win',[V(1,1),P(40,1),P(200,0),V(330,1),V(600,0)]],['Bait and switch','lose',[P(1,1),P(200,0),V(600,0)]],
  ['Bait and switch','lose',[V(1,1),P(40,1),V(100,1),P(200,0),V(600,0)]],
 ];
+// the solver's shortest solution for every level (written by tools/assemble.cjs)
+for(const{name,actions}of require('./solutions.json'))CASES.push([name,'win',actions]);
 (async()=>{const b=await chromium.launch();const p=await b.newPage();let errs=0,bad=0;
  p.on('pageerror',e=>{errs++;console.log('page error:',e.message)});
  await p.goto('file://'+path.resolve(__dirname,'../index.html'));
