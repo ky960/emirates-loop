@@ -89,11 +89,6 @@ const LEVELS=[
  fluids:[{t:LAVA,r:[36,121,24,25]},{t:WATER,r:[36,50,24,14]}],
  pins:[{r:[33,64,30,2],d:'L'},{r:[28,80,2,40],d:'U'}],hero:[14,120],chest:[76,120]},
 
-{name:'Gold rush',hint:'Pick up coins on the way for more stars.',
- walls:[[18,90,14,4],[38,62,3,38],[60,62,3,38]],
- fluids:[{t:COIN,r:[41,74,19,26]}],
- pins:[{r:[38,100,25,2],d:'R'},{r:[24,94,2,52],d:'U'}],hero:[12,146],chest:[78,146]},
-
 {name:'Drop the rock',hint:'Tap a rope to cut it.',
  walls:[[20,96,14,4]],pins:[{r:[26,100,2,46],d:'U'}],hero:[12,146],chest:[78,146],foes:[[56,146]],
  boulders:[{x:56,y:70,r:6,rope:[56,8]}]},
@@ -102,41 +97,6 @@ const LEVELS=[
  walls:[[4,60,30,4],[72,138,14,8],[44,14,3,36],[64,14,3,36],[68,10,3,28]],
  fluids:[{t:LAVA,r:[47,22,17,28]},{t:WATER,r:[71,12,15,26]}],
  pins:[{r:[28,36,2,24],d:'U'},{r:[44,50,23,2],d:'R'},{r:[68,38,18,2],d:'R'}],hero:[12,60],chest:[79,138],foes:[[50,146]]},
-
-{name:'Trapdoor',hint:'A pin can be a trapdoor too.',
- walls:[[4,120,36,26],[56,120,30,26],[37,40,3,30],[56,40,3,30]],
- fluids:[{t:LAVA,r:[40,122,16,24]},{t:WATER,r:[40,56,16,14]}],
- pins:[{r:[38,120,20,2],d:'R'},{r:[37,70,22,2],d:'L'},{r:[26,80,2,40],d:'U'}],hero:[14,120],chest:[76,120],foes:[[48,120]]},
-
-{name:'Rock on a pin',hint:'Two scorpions, two traps.',
- walls:[[24,96,14,4],[14,40,3,24],[28,40,3,24],[66,60,3,20],[80,60,3,20]],
- fluids:[{t:COIN,r:[17,44,11,20]},{t:LAVA,r:[69,72,11,8]}],
- pins:[{r:[50,70,16,2],d:'L'},{r:[66,80,17,2],d:'R'},{r:[14,64,17,2],d:'L'},{r:[30,100,2,46],d:'U'}],
- hero:[14,146],chest:[80,146],foes:[[58,146],[72,146]],boulders:[{x:58,y:64,r:6}]},
-
-{name:'Make a roof',hint:'Lava cools when it lands on water.',
- walls:[[30,90,4,44],[15,26,3,44],[29,30,3,40]],
- fluids:[{t:WATER,r:[4,28,11,42]},{t:LAVA,r:[18,50,11,20]}],
- pins:[{r:[4,70,14,2],d:'L'},{r:[15,70,17,2],d:'R'},{r:[30,134,2,12],d:'D'}],hero:[16,146],chest:[78,146],foes:[[60,146]],
- boulders:[{x:60,y:60,r:6,rope:[60,8]}]},
-
-{name:'Two floors',hint:'Clear the way, one floor at a time.',
- walls:[[4,60,44,4],[4,136,50,4],[59,136,10,4],[74,136,12,4],[54,70,3,30],[72,70,3,30]],
- fluids:[{t:LAVA,r:[57,84,15,16]}],
- pins:[{r:[20,30,2,30],d:'U'},{r:[54,100,21,2],d:'R'}],hero:[10,60],chest:[80,136],foes:[[34,60],[64,136]],
- boulders:[{x:34,y:40,r:5,rope:[34,8]}]},
-
-{name:'Stone bridge',hint:'No way across? Make one.',
- walls:[[4,76,24,4],[60,128,26,18],[30,30,3,30],[52,30,3,30]],
- fluids:[{t:LAVA,r:[4,132,56,14]},{t:WATER,r:[33,36,19,24]}],
- pins:[{r:[24,52,2,24],d:'U'},{r:[30,60,25,2],d:'R'},{r:[62,90,14,2],d:'R'}],hero:[10,76],chest:[80,128],foes:[[68,128]],
- boulders:[{x:68,y:84,r:5}]},
-
-{name:'The vault',hint:'Everything you have learned.',
- walls:[[56,64,30,4],[4,140,14,6],[8,20,3,30],[28,20,3,30],[32,20,3,30],[48,20,3,30],[73,20,3,26]],
- fluids:[{t:WATER,r:[11,30,17,20]},{t:LAVA,r:[35,26,13,24]},{t:COIN,r:[76,24,10,22]}],
- pins:[{r:[72,40,2,24],d:'U'},{r:[8,50,23,2],d:'L'},{r:[32,50,19,2],d:'R'},{r:[73,46,13,2],d:'R'}],
- hero:[80,64],chest:[11,140],foes:[[62,64],[40,146]],boulders:[{x:62,y:44,r:5,rope:[62,6]}]},
 
 {name:'Flip the switch',hint:'Levers open and close gates. Flip them as often as you like.',
  walls:[[4,120,36,26],[56,120,30,26]],fluids:[{t:LAVA,r:[40,123,16,23]}],
@@ -149,21 +109,61 @@ const LEVELS=[
  gates:[{r:[28,96,3,24],d:'U',lever:0}],levers:[[14,90]],
  pins:[{r:[31,120,19,2],d:'R'},{r:[28,70,23,2],d:'L'}],hero:[14,120],chest:[80,120],foes:[[66,120]]},
 
+{name:'Trapdoor',hint:'',
+ walls:[[4,120,36,26],[56,120,30,26],[37,40,3,30],[56,40,3,30]],
+ fluids:[{t:LAVA,r:[40,122,16,24]},{t:WATER,r:[40,56,16,14]}],
+ pins:[{r:[38,120,20,2],d:'R'},{r:[37,70,22,2],d:'L'},{r:[26,80,2,40],d:'U'}],hero:[14,120],chest:[76,120],foes:[[48,120]]},
+
+{name:'Rock on a pin',hint:'',
+ walls:[[24,96,14,4],[14,40,3,24],[28,40,3,24],[66,60,3,20],[80,60,3,20]],
+ fluids:[{t:COIN,r:[17,44,11,20]},{t:LAVA,r:[69,72,11,8]}],
+ pins:[{r:[50,70,16,2],d:'L'},{r:[66,80,17,2],d:'R'},{r:[14,64,16,2],d:'L'},{r:[30,100,2,46],d:'U'}],
+ hero:[14,146],chest:[80,146],foes:[[58,146],[72,146]],boulders:[{x:58,y:64,r:6}]},
+
+{name:'Two floors',hint:'',
+ walls:[[4,60,44,4],[4,136,50,4],[59,136,10,4],[74,136,12,4],[54,70,3,30],[72,70,3,30]],
+ fluids:[{t:LAVA,r:[57,84,15,16]}],
+ pins:[{r:[20,30,2,30],d:'U'},{r:[54,100,21,2],d:'R'}],hero:[10,60],chest:[80,136],foes:[[34,60],[64,136]],
+ boulders:[{x:34,y:40,r:5,rope:[34,8]}]},
+
+{name:'Stone bridge',hint:'',
+ walls:[[4,76,24,4],[60,128,26,18],[30,30,3,30],[52,30,3,30]],
+ fluids:[{t:LAVA,r:[4,132,56,14]},{t:WATER,r:[33,36,19,24]}],
+ pins:[{r:[24,52,2,24],d:'U'},{r:[30,60,25,2],d:'R'},{r:[62,90,14,2],d:'R'}],hero:[10,76],chest:[80,128],foes:[[68,128]],
+ boulders:[{x:68,y:84,r:5}]},
+
+{name:'Melted gold',hint:'Lava melts gold.',
+ walls:[[4,76,22,4],[70,128,16,18],[30,26,3,22],[46,26,3,22],[50,30,3,30],[66,30,3,30]],
+ fluids:[{t:LAVA,r:[4,131,66,15]},{t:COIN,r:[33,30,13,18]},{t:WATER,r:[53,36,13,24]}],
+ pins:[{r:[22,52,2,24],d:'U'},{r:[30,48,19,2],d:'L'},{r:[50,60,19,2],d:'R'},{r:[64,96,18,2],d:'R'}],
+ hero:[10,76],chest:[79,128],foes:[[74,128]],boulders:[{x:74,y:90,r:5}]},
+
+{name:'Make a roof',hint:'',
+ walls:[[30,90,4,44],[15,20,3,52],[29,30,3,40]],
+ fluids:[{t:WATER,r:[4,22,11,48]},{t:LAVA,r:[18,60,11,10]}],
+ pins:[{r:[4,70,11,2],d:'L'},{r:[18,70,14,2],d:'R'},{r:[30,134,2,12],d:'D'}],hero:[16,146],chest:[78,146],foes:[[60,146]],
+ boulders:[{x:60,y:60,r:6,rope:[60,8]}]},
+
 {name:'Portcullis',hint:'',
  walls:[[22,70,22,40],[54,40,3,30],[70,40,3,30]],fluids:[{t:LAVA,r:[57,46,13,24]}],
  gates:[{r:[22,110,3,36],d:'U',lever:0},{r:[25,110,10,36],d:'U',lever:1,open:true}],levers:[[12,96],[52,96]],
  pins:[{r:[54,70,19,2],d:'R'}],hero:[12,146],chest:[80,146],foes:[[50,146],[72,146]]},
 
-{name:'Melted gold',hint:'Lava melts gold.',
- walls:[[4,76,22,4],[70,128,16,18],[30,30,3,30],[46,30,3,30],[50,30,3,30],[66,30,3,30]],
- fluids:[{t:LAVA,r:[4,131,66,15]},{t:COIN,r:[33,40,13,20]},{t:WATER,r:[53,36,13,24]}],
- pins:[{r:[22,52,2,24],d:'U'},{r:[30,60,19,2],d:'R'},{r:[50,60,19,2],d:'R'},{r:[64,96,18,2],d:'R'}],
- hero:[10,76],chest:[79,128],foes:[[74,128]],boulders:[{x:74,y:90,r:5}]},
-
 {name:'Measured pour',hint:'A lever can stop lava halfway.',
  walls:[[20,96,14,4],[40,20,3,50],[60,20,3,50],[43,66,8,4],[52,66,8,4]],fluids:[{t:LAVA,r:[43,30,17,36]}],
  gates:[{r:[51,66,1,4],d:'R',lever:0}],levers:[[72,92]],
  pins:[{r:[26,100,2,46],d:'U'}],hero:[12,146],chest:[80,146],foes:[[51,146]]},
+
+{name:'Three levers',hint:'',
+ walls:[[22,70,22,40],[56,142,4,4],[60,138,6,8],[78,138,8,8]],fluids:[{t:LAVA,r:[66,141,12,5]}],
+ gates:[{r:[22,110,3,36],d:'U',lever:0},{r:[25,110,10,36],d:'U',lever:1,open:true},{r:[66,138,12,2],d:'R',lever:2}],
+ levers:[[10,96],[50,100],[70,118]],hero:[12,146],chest:[81,138],foes:[[46,146],[72,138]]},
+
+{name:'The vault',hint:'',
+ walls:[[56,64,30,4],[4,140,14,6],[8,20,3,30],[28,20,3,30],[32,20,3,30],[48,20,3,30],[73,20,3,26]],
+ fluids:[{t:WATER,r:[11,30,17,20]},{t:LAVA,r:[35,26,13,24]},{t:COIN,r:[76,24,10,22]}],
+ pins:[{r:[72,40,2,24],d:'U'},{r:[8,50,23,2],d:'L'},{r:[32,50,19,2],d:'R'},{r:[74,46,12,2],d:'R'}],
+ hero:[80,64],chest:[11,140],foes:[[62,64],[40,146]],boulders:[{x:62,y:44,r:5,rope:[62,6]}]},
 
 {name:'Trap, then bait',hint:'',
  walls:[[4,120,36,26],[54,120,32,26],[37,40,3,30],[54,40,3,30]],
@@ -171,10 +171,18 @@ const LEVELS=[
  gates:[{r:[24,96,3,24],d:'U',lever:0}],levers:[[12,90]],
  pins:[{r:[38,120,18,2],d:'R'},{r:[62,88,2,32],d:'U'},{r:[37,70,20,2],d:'L'}],hero:[12,120],chest:[80,120],foes:[[70,120]]},
 
-{name:'Three levers',hint:'',
- walls:[[22,70,22,40],[56,142,4,4],[60,138,6,8],[78,138,8,8]],fluids:[{t:LAVA,r:[66,141,12,5]}],
- gates:[{r:[22,110,3,36],d:'U',lever:0},{r:[25,110,10,36],d:'U',lever:1,open:true},{r:[66,138,12,2],d:'R',lever:2}],
- levers:[[10,96],[50,100],[70,118]],hero:[12,146],chest:[81,138],foes:[[46,146],[72,138]]},
+{name:'Catch the water',hint:'Pins can block each other.',
+ walls:[[12,96,14,4],[21,72,5,38],[17,64,14,6],[28,30,3,40],[44,30,3,40],[50,30,3,30],[66,30,3,30]],
+ fluids:[{t:WATER,r:[31,34,13,26]},{t:LAVA,r:[53,40,13,20]}],
+ gates:[{r:[22,110,3,36],d:'U',lever:0},{r:[31,66,13,2],d:'L',lever:0,open:true}],levers:[[38,92]],
+ pins:[{r:[18,100,2,46],d:'U'},{r:[28,60,19,2],d:'L'},{r:[50,60,19,2],d:'L'}],hero:[9,146],chest:[81,146],foes:[[60,146]]},
+
+{name:'Bait and switch',hint:'',
+ walls:[[4,120,27,26],[48,120,38,26],[58,104,13,2],[70,84,3,22],[58,66,3,20]],
+ fluids:[{t:LAVA,r:[31,123,17,23]},{t:WATER,r:[60,86,10,18]}],
+ gates:[{r:[28,96,3,24],d:'U',lever:0},{r:[58,86,2,18],d:'U',lever:1,open:true}],levers:[[14,90],[44,100]],
+ pins:[{r:[31,120,19,2],d:'R'},{r:[56,86,2,36],d:'U'}],hero:[14,120],chest:[81,120],foes:[[64,120]]},
+
 ];
 
 // ---------- simulation ----------
@@ -187,7 +195,7 @@ function load(n,seed){
   const walls=[[0,0,4,H],[W-4,0,4,H],[0,H-4,W,4],...(L.walls||[])];
   walls.forEach(r=>fill(r,WALL));
   (L.fluids||[]).forEach(f=>fill(f.r,f.t));
-  const pins=(L.pins||[]).map(p=>({x:p.r[0],y:p.r[1],w:p.r[2],h:p.r[3],d:p.d,off:0,state:'in',len:(p.d==='L'||p.d==='R'?p.r[2]:p.r[3])+4}));
+  const pins=(L.pins||[]).map(p=>({x:p.r[0],y:p.r[1],w:p.r[2],h:p.r[3],d:p.d,off:0,state:'in',len:(p.d==='L'||p.d==='R'?p.r[2]:p.r[3])+2}));
   // gates are bars worked by levers: each one is open when its lever's state differs from how it started
   const gates=(L.gates||[]).map(q=>{const len=q.d==='L'||q.d==='R'?q.r[2]:q.r[3];return{x:q.r[0],y:q.r[1],w:q.r[2],h:q.r[3],d:q.d,lever:q.lever,open0:!!q.open,len,off:q.open?len:0,target:q.open?len:0}});
   const levers=(L.levers||[]).map(l=>({x:l[0],y:l[1],on:false,t:0}));
@@ -349,7 +357,15 @@ function tick(){
   if(S.chest.open)S.chest.open=Math.min(S.chest.open+.06,1);
   if(S.status!=='play')S.endT++;
 }
-function pull(i){const p=S.pins[i];if(!p||p.state!=='in'||S.status!=='play')return false;p.state='out';S.sfx.push('pin');return true}
+// a pin can't slide out while another pin, or a shut gate, lies across its way: it rattles instead
+function sweep(p){const[x,y,w,h]=pinRect(p),L=p.len,d=p.d;return{x:d==='L'?x-L:x,y:d==='U'?y-L:y,w:w+(d==='L'||d==='R'?L:0),h:h+(d==='U'||d==='D'?L:0)}}
+function blocker(p){const a=sweep(p);
+  for(const q of S.pins)if(q!==p&&q.state==='in'){const[x,y,w,h]=pinRect(q);if(overlap(a,{x,y,w,h}))return q}
+  for(const q of S.gates)if(q.off<q.len){const[x,y,w,h]=pinRect(q);if(overlap(a,{x,y,w,h}))return q}
+  return null}
+function pull(i){const p=S.pins[i];if(!p||p.state!=='in'||S.status!=='play')return false;
+  const b=blocker(p);if(b){p.shake=14;b.shake=14;S.sfx.push('clunk');return false}
+  p.state='out';S.sfx.push('pin');return true}
 function flip(i){const l=S.levers[i];if(!l||S.status!=='play')return false;l.on=!l.on;l.t=0;S.sfx.push('lever');
   for(const q of S.gates)if(q.lever===i)q.target=(q.open0!==l.on)?q.len:0;return true}
 function cut(i){const b=S.boulders[i];if(!b||b.state!=='hang'||S.status!=='play')return false;b.state='fall';b.rope.cut=true;S.sfx.push('snip');return true}
@@ -410,7 +426,9 @@ function drawCells(){
   ctx.imageSmoothingEnabled=false;ctx.drawImage(rockC,0,0,W*CS,H*CS);ctx.imageSmoothingEnabled=true;
 }
 function drawPin(p){
-  if(p.state==='gone')return;const[x,y,w,h]=pinRect(p).map(v=>v*CS);const hz=p.d==='L'||p.d==='R';
+  if(p.state==='gone')return;const hz=p.d==='L'||p.d==='R';
+  const sh=p.shake>0?Math.sin(p.shake*1.9)*p.shake*.25:0;if(p.shake>0)p.shake--;
+  const[x,y,w,h]=pinRect(p).map((v,j)=>v*CS+(hz?(j===0?sh:0):(j===1?sh:0)));
   const gr=hz?ctx.createLinearGradient(0,y,0,y+h):ctx.createLinearGradient(x,0,x+w,0);gr.addColorStop(0,'#fff1a8');gr.addColorStop(.45,'#ffc83d');gr.addColorStop(1,'#b86d0b');
   ctx.fillStyle=gr;ctx.strokeStyle='#6b3d05';ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(x,y,w,h,3);ctx.fill();ctx.stroke();
   // ring handle on the end it slides towards
@@ -422,7 +440,8 @@ function drawPin(p){
 }
 const LCOL=['#ff5d5d','#4fc3f7','#7ee06a','#c792ff'];
 function drawGate(q){
-  if(q.off>=q.len)return;const[x,y,w,h]=pinRect(q).map(v=>v*CS),c=LCOL[q.lever%4],vert=h>w;
+  if(q.off>=q.len)return;const sh=q.shake>0?Math.sin(q.shake*1.9)*q.shake*.2:0;if(q.shake>0)q.shake--;
+  const[x,y,w,h]=pinRect(q).map((v,j)=>v*CS+(j===0?sh:0)),c=LCOL[q.lever%4],vert=h>w;
   ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
   ctx.fillStyle='rgba(20,16,34,.35)';ctx.fillRect(x,y,w,h);
   const gr=vert?ctx.createLinearGradient(x,0,x+w,0):ctx.createLinearGradient(0,y,0,y+h);gr.addColorStop(0,'#d8d4e6');gr.addColorStop(1,'#6c6585');
@@ -548,6 +567,7 @@ let lastHiss=0;
 function playSfx(){
   for(const s of S.sfx){
     if(s==='pin')tone(520,.18,'triangle',.18,1.8);
+    else if(s==='clunk'){tone(110,.12,'square',.12);setTimeout(()=>tone(95,.12,'square',.1),90)}
     else if(s==='lever'){tone(300,.06,'square',.1);setTimeout(()=>tone(220,.12,'square',.08),60)}
     else if(s==='snip')tone(900,.08,'square',.08,.5);
     else if(s==='coin')tone(1200+Math.random()*300,.09,'square',.05);
