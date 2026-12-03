@@ -137,6 +137,44 @@ const LEVELS=[
  fluids:[{t:WATER,r:[11,30,17,20]},{t:LAVA,r:[35,26,13,24]},{t:COIN,r:[76,24,10,22]}],
  pins:[{r:[72,40,2,24],d:'U'},{r:[8,50,23,2],d:'L'},{r:[32,50,19,2],d:'R'},{r:[73,46,13,2],d:'R'}],
  hero:[80,64],chest:[11,140],foes:[[62,64],[40,146]],boulders:[{x:62,y:44,r:5,rope:[62,6]}]},
+
+{name:'Flip the switch',hint:'Levers open and close gates. Flip them as often as you like.',
+ walls:[[4,120,36,26],[56,120,30,26]],fluids:[{t:LAVA,r:[40,123,16,23]}],
+ gates:[{r:[40,120,16,2],d:'R',lever:0}],levers:[[70,104]],
+ pins:[{r:[28,80,2,40],d:'U'}],hero:[14,120],chest:[78,120],foes:[[48,120]]},
+
+{name:'Bait',hint:'Scorpions can see through bars.',
+ walls:[[4,120,27,26],[48,120,38,26],[28,40,3,30],[48,40,3,30]],
+ fluids:[{t:LAVA,r:[31,123,17,23]},{t:WATER,r:[31,56,17,14]}],
+ gates:[{r:[28,96,3,24],d:'U',lever:0}],levers:[[14,90]],
+ pins:[{r:[31,120,19,2],d:'R'},{r:[28,70,23,2],d:'L'}],hero:[14,120],chest:[80,120],foes:[[66,120]]},
+
+{name:'Portcullis',hint:'',
+ walls:[[22,70,22,40],[54,40,3,30],[70,40,3,30]],fluids:[{t:LAVA,r:[57,46,13,24]}],
+ gates:[{r:[22,110,3,36],d:'U',lever:0},{r:[25,110,10,36],d:'U',lever:1,open:true}],levers:[[12,96],[52,96]],
+ pins:[{r:[54,70,19,2],d:'R'}],hero:[12,146],chest:[80,146],foes:[[50,146],[72,146]]},
+
+{name:'Melted gold',hint:'Lava melts gold.',
+ walls:[[4,76,22,4],[70,128,16,18],[30,30,3,30],[46,30,3,30],[50,30,3,30],[66,30,3,30]],
+ fluids:[{t:LAVA,r:[4,131,66,15]},{t:COIN,r:[33,40,13,20]},{t:WATER,r:[53,36,13,24]}],
+ pins:[{r:[22,52,2,24],d:'U'},{r:[30,60,19,2],d:'R'},{r:[50,60,19,2],d:'R'},{r:[64,96,18,2],d:'R'}],
+ hero:[10,76],chest:[79,128],foes:[[74,128]],boulders:[{x:74,y:90,r:5}]},
+
+{name:'Measured pour',hint:'A lever can stop lava halfway.',
+ walls:[[20,96,14,4],[40,20,3,50],[60,20,3,50],[43,66,8,4],[52,66,8,4]],fluids:[{t:LAVA,r:[43,30,17,36]}],
+ gates:[{r:[51,66,1,4],d:'R',lever:0}],levers:[[72,92]],
+ pins:[{r:[26,100,2,46],d:'U'}],hero:[12,146],chest:[80,146],foes:[[51,146]]},
+
+{name:'Trap, then bait',hint:'',
+ walls:[[4,120,36,26],[54,120,32,26],[37,40,3,30],[54,40,3,30]],
+ fluids:[{t:LAVA,r:[40,123,14,23]},{t:WATER,r:[40,56,14,14]}],
+ gates:[{r:[24,96,3,24],d:'U',lever:0}],levers:[[12,90]],
+ pins:[{r:[38,120,18,2],d:'R'},{r:[62,88,2,32],d:'U'},{r:[37,70,20,2],d:'L'}],hero:[12,120],chest:[80,120],foes:[[70,120]]},
+
+{name:'Three levers',hint:'',
+ walls:[[22,70,22,40],[56,142,4,4],[60,138,6,8],[78,138,8,8]],fluids:[{t:LAVA,r:[66,141,12,5]}],
+ gates:[{r:[22,110,3,36],d:'U',lever:0},{r:[25,110,10,36],d:'U',lever:1,open:true},{r:[66,138,12,2],d:'R',lever:2}],
+ levers:[[10,96],[50,100],[70,118]],hero:[12,146],chest:[81,138],foes:[[46,146],[72,138]]},
 ];
 
 // ---------- simulation ----------
@@ -150,10 +188,13 @@ function load(n,seed){
   walls.forEach(r=>fill(r,WALL));
   (L.fluids||[]).forEach(f=>fill(f.r,f.t));
   const pins=(L.pins||[]).map(p=>({x:p.r[0],y:p.r[1],w:p.r[2],h:p.r[3],d:p.d,off:0,state:'in',len:(p.d==='L'||p.d==='R'?p.r[2]:p.r[3])+4}));
+  // gates are bars worked by levers: each one is open when its lever's state differs from how it started
+  const gates=(L.gates||[]).map(q=>{const len=q.d==='L'||q.d==='R'?q.r[2]:q.r[3];return{x:q.r[0],y:q.r[1],w:q.r[2],h:q.r[3],d:q.d,lever:q.lever,open0:!!q.open,len,off:q.open?len:0,target:q.open?len:0}});
+  const levers=(L.levers||[]).map(l=>({x:l[0],y:l[1],on:false,t:0}));
   const ent=(c,w,h)=>({x:c[0]-w/2,y:c[1]-h,w,h,vx:0,vy:0,ground:false,alive:true,t:0,face:1});
   let coins=0;for(let i=0;i<g.length;i++)if(g[i]===COIN)coins++;
   S={n,L,g,age:new Uint16Array(W*H),stamp:new Uint32Array(W*H),mask:new Uint8Array(W*H),T:0,rnd:mulberry(seed??(n*977+5)),
-     walls,pins,hero:ent(L.hero,HERO_W,HERO_H),chest:{...ent(L.chest,CHEST_W,CHEST_H),open:0},
+     walls,pins,gates,levers,hero:ent(L.hero,HERO_W,HERO_H),chest:{...ent(L.chest,CHEST_W,CHEST_H),open:0},
      foes:(L.foes||[]).map(f=>({...ent(f,FOE_W,FOE_H),dead:0,face:-1})),
      boulders:(L.boulders||[]).map(b=>({x:b.x-b.r,y:b.y-b.r,w:b.r*2,h:b.r*2,r:b.r,vy:0,rope:b.rope?{x:b.rope[0],y:b.rope[1],cut:false}:null,state:b.rope?'hang':'fall',spin:0})),
      coins,got:0,status:'play',endT:0,why:'',fx:[],tick:0,sfx:[]};
@@ -165,9 +206,11 @@ function buildMask(){
   const m=S.mask;m.fill(0);
   for(const p of S.pins){if(p.state==='gone')continue;const[x,y,w,h]=pinRect(p);
     for(let yy=Math.max(0,Math.floor(y));yy<Math.min(H,Math.ceil(y+h));yy++)for(let xx=Math.max(0,Math.floor(x));xx<Math.min(W,Math.ceil(x+w));xx++)m[idx(xx,yy)]=1}
+  for(const q of S.gates){if(q.off>=q.len)continue;const[x,y,w,h]=pinRect(q);
+    for(let yy=Math.max(0,Math.floor(y));yy<Math.min(H,Math.ceil(y+h));yy++)for(let xx=Math.max(0,Math.floor(x));xx<Math.min(W,Math.ceil(x+w));xx++)if(!m[idx(xx,yy)]&&S.g[idx(xx,yy)]!==WALL)m[idx(xx,yy)]=2}
 }
 // solid for creatures and boulders
-function solid(x,y){if(x<0||x>=W||y>=H)return true;if(y<0)return false;const c=S.g[idx(x,y)];return c===WALL||c===STONE||S.mask[idx(x,y)]===1}
+function solid(x,y){if(x<0||x>=W||y>=H)return true;if(y<0)return false;const c=S.g[idx(x,y)];return c===WALL||c===STONE||S.mask[idx(x,y)]!==0}
 // free for fluids
 function open(x,y){if(x<0||x>=W||y<0||y>=H)return false;const k=idx(x,y);return S.g[k]===EMPTY&&!S.mask[k]}
 
@@ -182,18 +225,24 @@ function stepFluids(){
       if(c===LAVA){
         // lava touching water turns to stone; the water boils off
         const nb=[[0,-1],[0,1],[-1,0],[1,0]];let hit=false;
-        for(const[dx,dy]of nb){const xx=x+dx,yy=y+dy;if(xx<0||xx>=W||yy<0||yy>=H)continue;const k2=idx(xx,yy);if(g[k2]===WATER){g[k2]=EMPTY;g[k]=STONE;hit=true;if(R()<.35)S.fx.push({k:'steam',x:xx*CS+2,y:yy*CS,vx:(R()-.5)*.6,vy:-.6-R()*.8,t:0,life:40+R()*30});break}}
+        for(const[dx,dy]of nb){const xx=x+dx,yy=y+dy;if(xx<0||xx>=W||yy<0||yy>=H)continue;const k2=idx(xx,yy);if(g[k2]===COIN){g[k2]=EMPTY;S.fx.push({k:'spark',x:xx*CS,y:yy*CS,vx:(R()-.5),vy:-1,t:0,life:18});continue}
+          if(g[k2]===WATER){g[k2]=EMPTY;g[k]=STONE;hit=true;if(R()<.35)S.fx.push({k:'steam',x:xx*CS+2,y:yy*CS,vx:(R()-.5)*.6,vy:-.6-R()*.8,t:0,life:40+R()*30});break}}
         if(hit){S.sfx.push('hiss');continue}
         if(open(x,y+1)){mv(k,k+W);continue}
         const d=R()<.5?-1:1;
         if(open(x+d,y+1)){mv(k,k+W+d);continue}
         if(open(x-d,y+1)){mv(k,k+W-d);continue}
-        if(R()<.4){if(open(x+d,y)){mv(k,k+d,1);continue}if(open(x-d,y)){mv(k,k-d,1);continue}}
+        // lava is thick: it creeps one cell at a time towards the nearest drop, so heaps flatten out
+        if(R()<.5){let go=0;for(const dd of[d,-d]){for(let n=1;n<=8;n++){if(!open(x+dd*n,y))break;if(open(x+dd*n,y+1)){go=dd;break}}if(go)break}
+          if(!go&&R()<.4)go=open(x+d,y)?d:open(x-d,y)?-d:0;
+          if(go&&open(x+go,y)){mv(k,k+go,1);continue}}
         // a thin skin of lava lying on rock cools to stone
         const below=y+1<H?g[k+W]:WALL,above=y>0?g[k-W]:EMPTY;
         // a shallow puddle of lava (3 cells or less) resting on rock cools to stone
         if(below!==LAVA&&below!==EMPTY){let n=1;while(n<4&&y-n>=0&&g[k-n*W]===LAVA)n++;
-          if(n<=3&&(y-n<0||g[k-n*W]===EMPTY)){if(++age[k]>80+((x*7+y*13)%40))for(let j=0;j<n;j++)g[k-j*W]=STONE}else age[k]=0}
+          // ...but only once its neighbours are shallow too, so a cooled edge never dams a deep middle
+          const dep=xx=>{if(xx<0||xx>=W||g[idx(xx,y)]!==LAVA)return 0;let m=1;while(m<5&&y-m>=0&&g[idx(xx,y-m)]===LAVA)m++;return m};
+          if(n<=3&&(y-n<0||g[k-n*W]===EMPTY)&&dep(x-1)<=3&&dep(x+1)<=3){if(++age[k]>130+((x*7+y*13)%40))for(let j=0;j<n;j++)g[k-j*W]=STONE}else age[k]=0}
         st[k]=T;
       }else if(c===WATER){
         if(open(x,y+1)){mv(k,k+W);continue}
@@ -248,7 +297,8 @@ function overlap(a,b,m=0){return a.x+m<b.x+b.w&&b.x+m<a.x+a.w&&a.y+m<b.y+b.h&&b.
 function canSee(a,b){ // same floor and nothing solid between
   const fa=a.y+a.h,fb=b.y+b.h;if(Math.abs(fa-fb)>5)return false;
   const row=Math.floor(Math.min(fa,fb))-3,x0=Math.floor(Math.min(a.x+a.w/2,b.x+b.w/2)),x1=Math.floor(Math.max(a.x+a.w/2,b.x+b.w/2));
-  for(let x=x0;x<=x1;x++)if(solid(x,row)||solid(x,row-3))return false;return true}
+  for(let x=x0;x<=x1;x++)if(blind(x,row)||blind(x,row-3))return false;return true}
+function blind(x,y){return solid(x,y)&&!(x>=0&&x<W&&y>=0&&y<H&&S.mask[idx(x,y)]===2)}
 
 function end(status,why){if(S.status!=='play')return;S.status=status;S.why=why;S.endT=0;S.sfx.push(status)}
 
@@ -257,7 +307,14 @@ function tick(){
   // pins slide out
   let moved=false;
   for(const p of S.pins)if(p.state==='out'){p.off+=2.2;moved=true;if(p.off>=p.len){p.state='gone'}}
+  const closing=[];
+  for(const q of S.gates)if(q.off!==q.target){const o=q.off;q.off=q.off<q.target?Math.min(q.target,q.off+1.8):Math.max(q.target,q.off-1.8);moved=true;if(q.off<o)closing.push(q)}
   if(moved)buildMask();
+  // a closing gate cuts through liquid and crushes whatever is in its way
+  for(const q of closing){const[x,y,w,h]=pinRect(q),r={x,y,w,h};
+    for(let yy=Math.max(0,Math.floor(y));yy<Math.min(H,Math.ceil(y+h));yy++)for(let xx=Math.max(0,Math.floor(x));xx<Math.min(W,Math.ceil(x+w));xx++){const k=idx(xx,yy);if(S.mask[k]===2&&S.g[k]>=STONE)S.g[k]=EMPTY}
+    for(const f of S.foes)if(f.alive&&overlap(f,r,.3)){f.alive=false;f.dead=1;f.how='crush';S.sfx.push('crush')}
+    if(S.hero.alive&&overlap(S.hero,r,.3)){S.hero.alive=false;end('lose','The gate came down on the explorer.')}}
   stepFluids();
   const h=S.hero;
   // boulders
@@ -293,12 +350,14 @@ function tick(){
   if(S.status!=='play')S.endT++;
 }
 function pull(i){const p=S.pins[i];if(!p||p.state!=='in'||S.status!=='play')return false;p.state='out';S.sfx.push('pin');return true}
+function flip(i){const l=S.levers[i];if(!l||S.status!=='play')return false;l.on=!l.on;l.t=0;S.sfx.push('lever');
+  for(const q of S.gates)if(q.lever===i)q.target=(q.open0!==l.on)?q.len:0;return true}
 function cut(i){const b=S.boulders[i];if(!b||b.state!=='hang'||S.status!=='play')return false;b.state='fall';b.rope.cut=true;S.sfx.push('snip');return true}
 function stars(){if(!S.coins)return 3;const f=S.got/S.coins;return f>=.6?3:f>=.25?2:1}
 
 // headless check used by tests: actions [{at:tick,pin:i}|{at:tick,rope:i}]
 window.PF={LEVELS,state:()=>S,simulate(n,actions,max=2400,seed){load(n,seed);const a=[...actions].sort((p,q)=>p.at-q.at);let i=0;
-  while(S.tick<max&&S.status==='play'){while(i<a.length&&a[i].at<=S.tick){const q=a[i++];q.pin!=null?pull(q.pin):cut(q.rope)}tick()}
+  while(S.tick<max&&S.status==='play'){while(i<a.length&&a[i].at<=S.tick){const q=a[i++];q.pin!=null?pull(q.pin):q.lever!=null?flip(q.lever):cut(q.rope)}tick()}
   return{status:S.status,why:S.why,tick:S.tick,coins:S.got,of:S.coins}}};
 
 // ---------- drawing ----------
@@ -360,6 +419,28 @@ function drawPin(p){
   ctx.lineWidth=5*pulse;ctx.strokeStyle='#6b3d05';ctx.beginPath();ctx.arc(cx,cy,9,0,7);ctx.stroke();
   ctx.lineWidth=3.2*pulse;ctx.strokeStyle='#ffd75e';ctx.beginPath();ctx.arc(cx,cy,9,0,7);ctx.stroke();
   ctx.fillStyle='#fff5c2';ctx.beginPath();ctx.arc(cx-3,cy-4,1.6,0,7);ctx.fill();
+}
+const LCOL=['#ff5d5d','#4fc3f7','#7ee06a','#c792ff'];
+function drawGate(q){
+  if(q.off>=q.len)return;const[x,y,w,h]=pinRect(q).map(v=>v*CS),c=LCOL[q.lever%4],vert=h>w;
+  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  ctx.fillStyle='rgba(20,16,34,.35)';ctx.fillRect(x,y,w,h);
+  const gr=vert?ctx.createLinearGradient(x,0,x+w,0):ctx.createLinearGradient(0,y,0,y+h);gr.addColorStop(0,'#d8d4e6');gr.addColorStop(1,'#6c6585');
+  ctx.fillStyle=gr;
+  if(vert){for(let bx=x+1;bx<x+w;bx+=7)ctx.fillRect(bx,y,3.5,h);for(let by=y+8;by<y+h;by+=22)ctx.fillRect(x,by,w,3)}
+  else{for(let by=y+1;by<y+h;by+=7)ctx.fillRect(x,by,w,3.5);for(let bx=x+8;bx<x+w;bx+=22)ctx.fillRect(bx,y,3,h)}
+  ctx.restore();
+  ctx.fillStyle=c;if(vert){ctx.fillRect(x,y+h-4,w,4)}else{ctx.fillRect(x,y,4,h);ctx.fillRect(x+w-4,y,4,h)}
+  ctx.strokeStyle='#2a2340';ctx.lineWidth=1.5;ctx.strokeRect(x,y,w,h);
+}
+function drawLever(l,i){
+  const x=l.x*CS,y=l.y*CS,c=LCOL[i%4];l.t=Math.min(1,l.t+.15);const a=(l.on?.7:-.7)*(l.t<1?(l.t*2-1)*(l.on?1:1):1);
+  ctx.fillStyle='#4b4462';ctx.strokeStyle='#2a2340';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x-12,y-2,24,12,5);ctx.fill();ctx.stroke();
+  ctx.save();ctx.translate(x,y+2);ctx.rotate(l.on?.7:-.7);
+  ctx.strokeStyle='#cfc8dd';ctx.lineWidth=4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-20);ctx.stroke();
+  ctx.fillStyle=c;ctx.strokeStyle='#2a2340';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,-22,6,0,7);ctx.fill();ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.6)';ctx.beginPath();ctx.arc(-2,-24,2,0,7);ctx.fill();ctx.restore();
+  if(S.status==='play'&&!S.levers.some(q=>q.on)&&S.tick<240){ctx.strokeStyle=`rgba(255,255,255,${.25+.2*Math.sin(S.tick*.12)})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y-8,22,0,7);ctx.stroke()}
 }
 function drawHero(h){
   const x=(h.x+h.w/2)*CS,y=(h.y+h.h)*CS,f=h.face||1,t=h.t;
@@ -454,7 +535,9 @@ function draw(){
   S.boulders.forEach(drawBoulder);
   S.foes.forEach(drawFoe);
   drawHero(S.hero);
+  S.gates.forEach(drawGate);
   S.pins.forEach(drawPin);
+  S.levers.forEach(drawLever);
   drawFx();
 }
 
@@ -465,6 +548,7 @@ let lastHiss=0;
 function playSfx(){
   for(const s of S.sfx){
     if(s==='pin')tone(520,.18,'triangle',.18,1.8);
+    else if(s==='lever'){tone(300,.06,'square',.1);setTimeout(()=>tone(220,.12,'square',.08),60)}
     else if(s==='snip')tone(900,.08,'square',.08,.5);
     else if(s==='coin')tone(1200+Math.random()*300,.09,'square',.05);
     else if(s==='hiss'){if(performance.now()-lastHiss>180){lastHiss=performance.now();tone(200,.25,'sawtooth',.03,3)}}
@@ -510,6 +594,8 @@ cv.addEventListener('pointerdown',e=>{
     const dx=Math.max(x-px,0,px-(x+w)),dy=Math.max(y-py,0,py-(y+h));let d=Math.hypot(dx,dy);
     let cx,cy;if(p.d==='L'){cx=x-9;cy=y+h/2}else if(p.d==='R'){cx=x+w+9;cy=y+h/2}else if(p.d==='U'){cx=x+w/2;cy=y-9}else{cx=x+w/2;cy=y+h+9}
     d=Math.min(d,Math.hypot(px-cx,py-cy)-8);if(d<bd){bd=d;best=i}});
+  let lv=-1;S.levers.forEach((l,i)=>{const d=Math.hypot(px-l.x*CS,py-(l.y*CS-8))-12;if(d<bd){bd=d;lv=i}});
+  if(lv>=0){flip(lv);$('hint').style.opacity=0;return}
   if(best>=0){pull(best);$('hint').style.opacity=0;return}
   S.boulders.forEach((b,i)=>{if(b.state!=='hang')return;const ax=b.rope.x*CS,ay=b.rope.y*CS,bx=(b.x+b.r)*CS,by=b.y*CS;
     const t=Math.max(0,Math.min(1,((px-ax)*(bx-ax)+(py-ay)*(by-ay))/((bx-ax)**2+(by-ay)**2||1)));

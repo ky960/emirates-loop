@@ -62,7 +62,9 @@ A phone-first pin-pull puzzle game in `pinfall/`, live at `https://ky960.github.
 
 Tap a golden pin to slide it out, or a rope to cut it, and get the explorer to the treasure chest. The explorer walks towards the chest by themselves, so clear the way first. Lava, water and coins are simulated cell by cell. Lava burns scorpions and the explorer. Water turns lava into stone you can walk on. A thin puddle of lava (3 cells or less) cools to stone after a moment. Narrow floor grates let liquids drain but are safe to walk over. Dropping a rock (by cutting its rope or pulling the pin under it) crushes what's below. Coins are optional and decide the stars.
 
-12 levels bring in the mechanics one at a time: pins, lava, water, coins, ropes, the order of pins, trapdoors, rocks on pins, a water "roof", two floors, a stone bridge and a finale. `node pinfall/test/levels.test.cjs` plays every level headless in Chromium (the intended solution must win and a wrong order must lose, over several random seeds). All characters and art are original and drawn in code.
+From level 13, **levers** work barred gates. A gate can be flipped open and shut as often as you like. It cuts through liquid and crushes anything under it as it closes. Scorpions can see the explorer through bars and walk towards them, so they can be lured onto trapdoors or under a portcullis. A lever on a narrow outlet can stop lava halfway through a pour. Lava melts gold coins.
+
+19 levels bring in the mechanics one at a time: pins, lava, water, coins, ropes, the order of pins, trapdoors, rocks on pins, a water "roof", two floors, a stone bridge, then levers, bait, a portcullis, melted gold, a measured pour, "trap, then bait" and three levers at once. From level 15 the hints no longer give the answer away. `node pinfall/test/levels.test.cjs` plays every level headless in Chromium: the intended solution must win, and wrong orders must lose, over several random seeds. All characters and art are original and drawn in code.
 
 ## Map data
 
