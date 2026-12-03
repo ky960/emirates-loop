@@ -56,6 +56,14 @@ From level 15 each level has a challenge, in turn: **Impatient guests** (each gu
 
 Boosters: up to level 40 every level gives one Extra space and one Clear belt. From level 41 you start with none and earn up to three as you serve, as slots fill at a quarter, half and three quarters of the dishes. You pick the first (the game pauses); the other two are random. A Boosters card at the start of every such level explains this and lists the boosters that level can give. The pool is Extra space, Clear belt and Pantry rush (for 5 s the lanes become a pantry of every ingredient; tap any to send it straight to the chef) on every level, plus the matching counter on challenge levels: Calm guests (refill and pause guest clocks for 10 s), Ice pick (melt the frozen lane) or Peek (lift the lids for 10 s). Stars are still 3 minus boosters used, at least 1. A card explains the challenge before the level starts. The level map is a 3D chain of islands in the sea (`map3d.js`, built with a bundled three.js and loaded only when the map opens): three levels per island joined by rope bridges, each area with its own islands and landmarks (diner, clock tower, windmills, lighthouse, hot dog truck, picnic, fountain, giant ice creams, waffle house, cake castles, balloons, trophy). Levels are 3D coins; the current one glows with the little chef beside it. Swipe to travel along the chain and tap a coin to play. If 3D isn't available the 2D map is used.
 
+## Pinfall
+
+A phone-first pin-pull puzzle game in `pinfall/`, live at `https://ky960.github.io/emirates-loop/pinfall/` once this branch is published. One self-contained page with no build step, installable to the home screen. Progress (unlocked levels, stars, coins) is kept in the browser on that device.
+
+Tap a golden pin to slide it out, or a rope to cut it, and get the explorer to the treasure chest. The explorer walks towards the chest by themselves, so clear the way first. Lava, water and coins are simulated cell by cell. Lava burns scorpions and the explorer. Water turns lava into stone you can walk on. A thin puddle of lava (3 cells or less) cools to stone after a moment. Narrow floor grates let liquids drain but are safe to walk over. Dropping a rock (by cutting its rope or pulling the pin under it) crushes what's below. Coins are optional and decide the stars.
+
+12 levels bring in the mechanics one at a time: pins, lava, water, coins, ropes, the order of pins, trapdoors, rocks on pins, a water "roof", two floors, a stone bridge and a finale. `node pinfall/test/levels.test.cjs` plays every level headless in Chromium (the intended solution must win and a wrong order must lose, over several random seeds). All characters and art are original and drawn in code.
+
 ## Map data
 
 © OpenStreetMap contributors via OpenFreeMap and OpenMapTiles · routing by OSRM · terrain from open elevation tiles on AWS (Mapzen) · offline fallback: Natural Earth (public domain).

@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pinfall</title>
+<meta name="description" content="Pinfall: pull the pins, pour the lava, cool it with water and get the explorer to the treasure.">
+<meta name="theme-color" content="#1d1630">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pinfall">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
+<style>
+:root{--bg:#1d1630;--panel:#2c2247;--ink:#fff6e0;--gold:#ffc83d;--gold2:#e08a12;--teal:#2ec4b6;--red:#ff5d5d;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:Fredoka,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+#bar{width:100%;max-width:520px;display:flex;align-items:center;gap:8px;padding:10px 12px 6px}
+#bar h1{flex:1;margin:0;text-align:center;font-size:22px;font-weight:700;letter-spacing:.5px}
+.btn{border:0;border-radius:14px;background:linear-gradient(#4f8cff,#2f5fd6);color:#fff;font:600 16px Fredoka,sans-serif;min-width:46px;height:46px;padding:0 12px;box-shadow:0 4px 0 #1c3b8c;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #1c3b8c}
+.btn.gold{background:linear-gradient(#ffd75e,#f0a41d);color:#4a2a00;box-shadow:0 4px 0 #a4620a}
+.btn.green{background:linear-gradient(#7ee06a,#3fae3a);color:#0f3a0c;box-shadow:0 4px 0 #23711f}
+.btn svg{width:24px;height:24px}
+#coins{display:flex;align-items:center;gap:6px;background:#0007;border-radius:20px;padding:4px 12px 4px 6px;font-weight:600;font-size:16px}
+#coins i{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,#ffc83d 45%,#c97a0a);display:inline-block}
+#stage{flex:1;width:100%;display:flex;align-items:center;justify-content:center;min-height:0;padding:0 16px 6px}
+canvas{display:block;border-radius:16px;touch-action:none;box-shadow:0 10px 40px #0008}
+#hint{min-height:44px;text-align:center;pointer-events:none;font-size:17px;font-weight:600;text-shadow:0 2px 4px #000;padding:0 20px;transition:opacity .4s}
+.ov{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;z-index:5;padding:16px}
+.ov.on{display:flex}
+.card{background:var(--panel);border-radius:22px;padding:22px 20px;width:100%;max-width:360px;text-align:center;box-shadow:0 20px 60px #000a;border:2px solid #fff2}
+.card h2{margin:0 0 6px;font-size:28px}
+.card p{margin:6px 0 16px;font-size:16px;opacity:.9;line-height:1.35}
+.stars{font-size:44px;letter-spacing:6px;margin:6px 0}
+.stars b{color:var(--gold);text-shadow:0 0 12px #ffb30080}
+.stars s{text-decoration:none;color:#ffffff30}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#levels .card{max-width:440px;max-height:86vh;display:flex;flex-direction:column}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;overflow:auto;padding:4px 2px 10px}
+#grid button{aspect-ratio:1;border-radius:14px;border:0;font:700 20px Fredoka,sans-serif;background:linear-gradient(#6a58b8,#4a3a92);color:#fff;box-shadow:0 3px 0 #2c2160;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;padding:0}
+#grid button small{font-size:11px;color:var(--gold);letter-spacing:1px}
+#grid button[disabled]{opacity:.35;cursor:default}
+#grid button.cur{outline:3px solid var(--gold)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <button class="btn" id="bLevels" aria-label="Levels"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></button>
+    <div id="coins"><i></i><span id="coinN">0</span></div>
+    <h1 id="title">Level 1</h1>
+    <button class="btn" id="bRestart" aria-label="Restart level"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
+  </div>
+  <div id="stage"><canvas id="c" aria-label="Pinfall puzzle. Tap a pin to pull it, or a rope to cut it."></canvas></div>
+  <div id="hint"></div>
+</div>
+<div class="ov" id="win"><div class="card"><h2>Treasure!</h2><div class="stars" id="winStars"></div><p id="winText"></p><div class="row"><button class="btn" id="wAgain">Replay</button><button class="btn green" id="wNext">Next level</button></div></div></div>
+<div class="ov" id="lose"><div class="card"><h2 id="loseTitle">Oh no!</h2><p id="loseText"></p><div class="row"><button class="btn gold" id="lRetry">Try again</button></div></div></div>
+<div class="ov" id="levels"><div class="card"><h2>Levels</h2><div id="grid"></div><div class="row"><button class="btn" id="lvClose">Close</button></div></div></div>
+<script>
+'use strict';
+// ---------- world ----------
+// The play area is a grid of 90 x 150 cells, 4 px each (360 x 600 logical px).
+const W=90,H=150,CS=4;
+const EMPTY=0,WALL=1,STONE=2,WATER=3,LAVA=4,COIN=5;
+const HERO_W=7,HERO_H=12,FOE_W=9,FOE_H=8,CHEST_W=10,CHEST_H=8;
+
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+// ---------- levels ----------
+// walls/fluids: [x,y,w,h] in cells. pins: r=[x,y,w,h], d=direction it slides when pulled.
+// hero/chest/foes: [centre x, feet y]. boulders: {x,y (centre), r, rope:[anchor x,y]}.
+const LEVELS=[
+{name:'Pull the pin',hint:'Tap a golden pin to pull it out.',
+ walls:[[36,92,18,5]],pins:[{r:[44,78,2,68],d:'U'}],hero:[14,146],chest:[74,146]},
+
+{name:'Hot stuff',hint:'Lava burns monsters. Deal with the scorpion first!',
+ walls:[[4,120,40,6],[48,120,10,6],[62,120,24,6],[4,126,16,20],[70,126,16,20],[41,40,3,30],[63,40,3,30]],
+ fluids:[{t:LAVA,r:[44,54,19,16]}],
+ pins:[{r:[41,70,25,2],d:'R'},{r:[26,72,2,48],d:'U'}],hero:[14,120],chest:[78,120],foes:[[53,120]]},
+
+{name:'Cool it',hint:'Water turns lava into stone you can walk on.',
+ walls:[[4,120,32,26],[60,120,26,26],[33,30,3,34],[60,30,3,34]],
+ fluids:[{t:LAVA,r:[36,121,24,25]},{t:WATER,r:[36,50,24,14]}],
+ pins:[{r:[33,64,30,2],d:'L'},{r:[28,80,2,40],d:'U'}],hero:[14,120],chest:[76,120]},
+
+{name:'Gold rush',hint:'Pick up coins on the way for more stars.',
+ walls:[[18,90,14,4],[38,62,3,38],[60,62,3,38]],
+ fluids:[{t:COIN,r:[41,74,19,26]}],
+ pins:[{r:[38,100,25,2],d:'R'},{r:[24,94,2,52],d:'U'}],hero:[12,146],chest:[78,146]},
+
+{name:'Drop the rock',hint:'Tap a rope to cut it.',
+ walls:[[20,96,14,4]],pins:[{r:[26,100,2,46],d:'U'}],hero:[12,146],chest:[78,146],foes:[[56,146]],
+ boulders:[{x:56,y:70,r:6,rope:[56,8]}]},
+
+{name:'First fire, then water',hint:'The order you pull pins in matters.',
+ walls:[[4,60,30,4],[72,138,14,8],[44,14,3,36],[64,14,3,36],[68,10,3,28]],
+ fluids:[{t:LAVA,r:[47,22,17,28]},{t:WATER,r:[71,12,15,26]}],
+ pins:[{r:[28,36,2,24],d:'U'},{r:[44,50,23,2],d:'R'},{r:[68,38,18,2],d:'R'}],hero:[12,60],chest:[79,138],foes:[[50,146]]},
+
+{name:'Trapdoor',hint:'A pin can be a trapdoor too.',
+ walls:[[4,120,36,26],[56,120,30,26],[37,40,3,30],[56,40,3,30]],
+ fluids:[{t:LAVA,r:[40,122,16,24]},{t:WATER,r:[40,56,16,14]}],
+ pins:[{r:[38,120,20,2],d:'R'},{r:[37,70,22,2],d:'L'},{r:[26,80,2,40],d:'U'}],hero:[14,120],chest:[76,120],foes:[[48,120]]},
+
+{name:'Rock on a pin',hint:'Two scorpions, two traps.',
+ walls:[[24,96,14,4],[14,40,3,24],[28,40,3,24],[66,60,3,20],[80,60,3,20]],
+ fluids:[{t:COIN,r:[17,44,11,20]},{t:LAVA,r:[69,72,11,8]}],
+ pins:[{r:[50,70,16,2],d:'L'},{r:[66,80,17,2],d:'R'},{r:[14,64,17,2],d:'L'},{r:[30,100,2,46],d:'U'}],
+ hero:[14,146],chest:[80,146],foes:[[58,146],[72,146]],boulders:[{x:58,y:64,r:6}]},
+
+{name:'Make a roof',hint:'Lava cools when it lands on water.',
+ walls:[[30,90,4,44],[15,26,3,44],[29,30,3,40]],
+ fluids:[{t:WATER,r:[4,28,11,42]},{t:LAVA,r:[18,50,11,20]}],
+ pins:[{r:[4,70,14,2],d:'L'},{r:[15,70,17,2],d:'R'},{r:[30,134,2,12],d:'D'}],hero:[16,146],chest:[78,146],foes:[[60,146]],
+ boulders:[{x:60,y:60,r:6,rope:[60,8]}]},
+
+{name:'Two floors',hint:'Clear the way, one floor at a time.',
+ walls:[[4,60,44,4],[4,136,50,4],[59,136,10,4],[74,136,12,4],[54,70,3,30],[72,70,3,30]],
+ fluids:[{t:LAVA,r:[57,84,15,16]}],
+ pins:[{r:[20,30,2,30],d:'U'},{r:[54,100,21,2],d:'R'}],hero:[10,60],chest:[80,136],foes:[[34,60],[64,136]],
+ boulders:[{x:34,y:40,r:5,rope:[34,8]}]},
+
+{name:'Stone bridge',hint:'No way across? Make one.',
+ walls:[[4,76,24,4],[60,128,26,18],[30,30,3,30],[52,30,3,30]],
+ fluids:[{t:LAVA,r:[4,132,56,14]},{t:WATER,r:[33,36,19,24]}],
+ pins:[{r:[24,52,2,24],d:'U'},{r:[30,60,25,2],d:'R'},{r:[62,90,14,2],d:'R'}],hero:[10,76],chest:[80,128],foes:[[68,128]],
+ boulders:[{x:68,y:84,r:5}]},
+
+{name:'The vault',hint:'Everything you have learned.',
+ walls:[[56,64,30,4],[4,140,14,6],[8,20,3,30],[28,20,3,30],[32,20,3,30],[48,20,3,30],[73,20,3,26]],
+ fluids:[{t:WATER,r:[11,30,17,20]},{t:LAVA,r:[35,26,13,24]},{t:COIN,r:[76,24,10,22]}],
+ pins:[{r:[72,40,2,24],d:'U'},{r:[8,50,23,2],d:'L'},{r:[32,50,19,2],d:'R'},{r:[73,46,13,2],d:'R'}],
+ hero:[80,64],chest:[11,140],foes:[[62,64],[40,146]],boulders:[{x:62,y:44,r:5,rope:[62,6]}]},
+];
+
+// ---------- simulation ----------
+let S=null;
+function idx(x,y){return y*W+x}
+function load(n,seed){
+  const L=LEVELS[n];
+  const g=new Uint8Array(W*H);
+  const fill=(r,t)=>{for(let y=r[1];y<r[1]+r[3];y++)for(let x=r[0];x<r[0]+r[2];x++)if(x>=0&&x<W&&y>=0&&y<H)g[idx(x,y)]=t};
+  const walls=[[0,0,4,H],[W-4,0,4,H],[0,H-4,W,4],...(L.walls||[])];
+  walls.forEach(r=>fill(r,WALL));
+  (L.fluids||[]).forEach(f=>fill(f.r,f.t));
+  const pins=(L.pins||[]).map(p=>({x:p.r[0],y:p.r[1],w:p.r[2],h:p.r[3],d:p.d,off:0,state:'in',len:(p.d==='L'||p.d==='R'?p.r[2]:p.r[3])+4}));
+  const ent=(c,w,h)=>({x:c[0]-w/2,y:c[1]-h,w,h,vx:0,vy:0,ground:false,alive:true,t:0,face:1});
+  let coins=0;for(let i=0;i<g.length;i++)if(g[i]===COIN)coins++;
+  S={n,L,g,age:new Uint16Array(W*H),stamp:new Uint32Array(W*H),mask:new Uint8Array(W*H),T:0,rnd:mulberry(seed??(n*977+5)),
+     walls,pins,hero:ent(L.hero,HERO_W,HERO_H),chest:{...ent(L.chest,CHEST_W,CHEST_H),open:0},
+     foes:(L.foes||[]).map(f=>({...ent(f,FOE_W,FOE_H),dead:0,face:-1})),
+     boulders:(L.boulders||[]).map(b=>({x:b.x-b.r,y:b.y-b.r,w:b.r*2,h:b.r*2,r:b.r,vy:0,rope:b.rope?{x:b.rope[0],y:b.rope[1],cut:false}:null,state:b.rope?'hang':'fall',spin:0})),
+     coins,got:0,status:'play',endT:0,why:'',fx:[],tick:0,sfx:[]};
+  S.hero.wait=40;bgC=null; // a short pause before the explorer sets off
+  buildMask();
+}
+function pinRect(p){const o=p.off,d=p.d;return[p.x+(d==='R'?o:d==='L'?-o:0),p.y+(d==='D'?o:d==='U'?-o:0),p.w,p.h]}
+function buildMask(){
+  const m=S.mask;m.fill(0);
+  for(const p of S.pins){if(p.state==='gone')continue;const[x,y,w,h]=pinRect(p);
+    for(let yy=Math.max(0,Math.floor(y));yy<Math.min(H,Math.ceil(y+h));yy++)for(let xx=Math.max(0,Math.floor(x));xx<Math.min(W,Math.ceil(x+w));xx++)m[idx(xx,yy)]=1}
+}
+// solid for creatures and boulders
+function solid(x,y){if(x<0||x>=W||y>=H)return true;if(y<0)return false;const c=S.g[idx(x,y)];return c===WALL||c===STONE||S.mask[idx(x,y)]===1}
+// free for fluids
+function open(x,y){if(x<0||x>=W||y<0||y>=H)return false;const k=idx(x,y);return S.g[k]===EMPTY&&!S.mask[k]}
+
+function stepFluids(){
+  const g=S.g,st=S.stamp,age=S.age,R=S.rnd;const T=++S.T;
+  const mv=(k,k2,keep)=>{g[k2]=g[k];g[k]=EMPTY;st[k2]=T;age[k2]=keep?age[k]+1:0;age[k]=0};
+  for(let y=H-1;y>=0;y--){
+    const ltr=(y+T)&1;
+    for(let i=0;i<W;i++){
+      const x=ltr?i:W-1-i,k=idx(x,y),c=g[k];
+      if(c<WATER||st[k]===T)continue;
+      if(c===LAVA){
+        // lava touching water turns to stone; the water boils off
+        const nb=[[0,-1],[0,1],[-1,0],[1,0]];let hit=false;
+        for(const[dx,dy]of nb){const xx=x+dx,yy=y+dy;if(xx<0||xx>=W||yy<0||yy>=H)continue;const k2=idx(xx,yy);if(g[k2]===WATER){g[k2]=EMPTY;g[k]=STONE;hit=true;if(R()<.35)S.fx.push({k:'steam',x:xx*CS+2,y:yy*CS,vx:(R()-.5)*.6,vy:-.6-R()*.8,t:0,life:40+R()*30});break}}
+        if(hit){S.sfx.push('hiss');continue}
+        if(open(x,y+1)){mv(k,k+W);continue}
+        const d=R()<.5?-1:1;
+        if(open(x+d,y+1)){mv(k,k+W+d);continue}
+        if(open(x-d,y+1)){mv(k,k+W-d);continue}
+        if(R()<.4){if(open(x+d,y)){mv(k,k+d,1);continue}if(open(x-d,y)){mv(k,k-d,1);continue}}
+        // a thin skin of lava lying on rock cools to stone
+        const below=y+1<H?g[k+W]:WALL,above=y>0?g[k-W]:EMPTY;
+        // a shallow puddle of lava (3 cells or less) resting on rock cools to stone
+        if(below!==LAVA&&below!==EMPTY){let n=1;while(n<4&&y-n>=0&&g[k-n*W]===LAVA)n++;
+          if(n<=3&&(y-n<0||g[k-n*W]===EMPTY)){if(++age[k]>80+((x*7+y*13)%40))for(let j=0;j<n;j++)g[k-j*W]=STONE}else age[k]=0}
+        st[k]=T;
+      }else if(c===WATER){
+        if(open(x,y+1)){mv(k,k+W);continue}
+        const d=R()<.5?-1:1;
+        if(open(x+d,y+1)){mv(k,k+W+d);continue}
+        if(open(x-d,y+1)){mv(k,k+W-d);continue}
+        let moved=false;
+        for(const dd of[d,-d]){let n=0;while(n<3&&open(x+dd*(n+1),y))n++;if(n){mv(k,k+dd*n);moved=true;break}}
+        if(!moved)st[k]=T;
+      }else if(c===COIN){
+        if(open(x,y+1)){mv(k,k+W);continue}
+        const d=R()<.5?-1:1;
+        if(open(x+d,y+1)&&open(x+d,y)){mv(k,k+W+d);continue}
+        if(open(x-d,y+1)&&open(x-d,y)){mv(k,k+W-d);continue}
+      }
+    }
+  }
+}
+
+function cellsIn(e,fn){const x0=Math.max(0,Math.floor(e.x)),x1=Math.min(W-1,Math.floor(e.x+e.w-.001)),y0=Math.max(0,Math.floor(e.y)),y1=Math.min(H-1,Math.floor(e.y+e.h-.001));
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(fn(x,y,idx(x,y)))return true;return false}
+function wet(e){return cellsIn(e,(x,y,k)=>S.g[k]===WATER)}
+function burning(e){return cellsIn(e,(x,y,k)=>S.g[k]===LAVA)}
+function colFree(cx,y0,y1){for(let y=Math.floor(y0);y<=Math.floor(y1-.001);y++)if(solid(cx,y))return false;return true}
+
+function fall(e){
+  e.vy=Math.min(e.vy+.06,wet(e)?.35:1.2);
+  let dy=e.vy;e.ground=false;
+  const x0=Math.floor(e.x),x1=Math.floor(e.x+e.w-.001);
+  while(dy>0){
+    const s=Math.min(1,dy);dy-=s;
+    const bottom=e.y+e.h,r0=Math.ceil(bottom-1e-6),r1=Math.floor(bottom+s-1e-6);
+    for(let r=r0;r<=r1;r++)for(let x=x0;x<=x1;x++)if(solid(x,r)){e.y=r-e.h;e.vy=0;e.ground=true;return true}
+    e.y+=s;
+  }
+  return false;
+}
+function walk(e,dir,sp){
+  if(!dir)return false;e.face=dir;
+  const nx=e.x+dir*sp,col=dir>0?Math.floor(nx+e.w-.001):Math.floor(nx);
+  if(colFree(col,e.y,e.y+e.h)){e.x=nx;return true}
+  const F=Math.round(e.y+e.h);
+  for(let s=1;s<=4;s++){ // step up small bumps of stone
+    const top=F-s-e.h;let ok=colFree(col,top,F-s);
+    for(let x=Math.floor(e.x);ok&&x<=Math.floor(e.x+e.w-.001);x++)if(!colFree(x,top,e.y))ok=false;
+    if(ok){e.y=top;e.x=nx;return true}
+  }
+  return false;
+}
+function reach(h,c){return h.x<c.x+c.w-1&&c.x+1<h.x+h.w&&Math.abs((h.y+h.h)-(c.y+c.h))<=6}
+function overlap(a,b,m=0){return a.x+m<b.x+b.w&&b.x+m<a.x+a.w&&a.y+m<b.y+b.h&&b.y+m<a.y+a.h}
+function canSee(a,b){ // same floor and nothing solid between
+  const fa=a.y+a.h,fb=b.y+b.h;if(Math.abs(fa-fb)>5)return false;
+  const row=Math.floor(Math.min(fa,fb))-3,x0=Math.floor(Math.min(a.x+a.w/2,b.x+b.w/2)),x1=Math.floor(Math.max(a.x+a.w/2,b.x+b.w/2));
+  for(let x=x0;x<=x1;x++)if(solid(x,row)||solid(x,row-3))return false;return true}
+
+function end(status,why){if(S.status!=='play')return;S.status=status;S.why=why;S.endT=0;S.sfx.push(status)}
+
+function tick(){
+  S.tick++;
+  // pins slide out
+  let moved=false;
+  for(const p of S.pins)if(p.state==='out'){p.off+=2.2;moved=true;if(p.off>=p.len){p.state='gone'}}
+  if(moved)buildMask();
+  stepFluids();
+  const h=S.hero;
+  // boulders
+  for(const b of S.boulders){
+    if(b.state==='hang'||b.state==='gone')continue;
+    const v=b.vy;const landed=fall(b);b.spin+=b.vy*.08;
+    const kill=e=>e.alive&&overlap(b,e,.5)&&b.vy+v>.3;
+    for(const f of S.foes)if(kill(f)){f.alive=false;f.dead=1;f.how='crush';S.sfx.push('crush')}
+    if(kill(h)){h.alive=false;end('lose','The rock landed on the explorer.')}
+    if(landed&&v>.5){b.state='gone';S.sfx.push('thud');for(let i=0;i<18;i++)S.fx.push({k:'rock',x:(b.x+b.r)*CS,y:(b.y+b.h)*CS-4,vx:(S.rnd()-.5)*3,vy:-S.rnd()*3,t:0,life:50})}
+  }
+  // monsters
+  for(const f of S.foes){
+    if(!f.alive){f.dead++;continue}
+    fall(f);f.t++;
+    if(burning(f)){f.alive=false;f.dead=1;f.how='burn';S.sfx.push('burn');continue}
+    if(h.alive&&f.ground&&canSee(f,h)){walk(f,Math.sign(h.x-f.x)||1,.34);f.moving=true}else f.moving=false;
+    if(h.alive&&overlap(f,h,1)){h.alive=false;f.attack=1;end('lose','A scorpion got the explorer.')}
+  }
+  // explorer
+  if(h.alive){
+    fall(h);
+    if(burning(h)){h.alive=false;h.how='burn';end('lose','The explorer got burned by lava.')}
+    else if(S.status==='play'){
+      if(h.wait>0)h.wait--;
+      else{const c=S.chest,dx=(c.x+c.w/2)-(h.x+h.w/2);h.moving=false;if(h.ground&&Math.abs(dx)>1){if(walk(h,Math.sign(dx),wet(h)?.22:.32)){h.moving=true;h.t++}}}
+      // coins
+      cellsIn(h,(x,y,k)=>{if(S.g[k]===COIN){S.g[k]=EMPTY;S.got++;if(S.got%6===0)S.sfx.push('coin');S.fx.push({k:'spark',x:x*CS,y:y*CS,vx:(S.rnd()-.5),vy:-1-S.rnd(),t:0,life:22})}});
+      if(reach(h,S.chest)){S.chest.open=1;end('win','')}
+    }
+  }else if(h.how!=='burn')fall(h);
+  if(S.chest.open)S.chest.open=Math.min(S.chest.open+.06,1);
+  if(S.status!=='play')S.endT++;
+}
+function pull(i){const p=S.pins[i];if(!p||p.state!=='in'||S.status!=='play')return false;p.state='out';S.sfx.push('pin');return true}
+function cut(i){const b=S.boulders[i];if(!b||b.state!=='hang'||S.status!=='play')return false;b.state='fall';b.rope.cut=true;S.sfx.push('snip');return true}
+function stars(){if(!S.coins)return 3;const f=S.got/S.coins;return f>=.6?3:f>=.25?2:1}
+
+// headless check used by tests: actions [{at:tick,pin:i}|{at:tick,rope:i}]
+window.PF={LEVELS,state:()=>S,simulate(n,actions,max=2400,seed){load(n,seed);const a=[...actions].sort((p,q)=>p.at-q.at);let i=0;
+  while(S.tick<max&&S.status==='play'){while(i<a.length&&a[i].at<=S.tick){const q=a[i++];q.pin!=null?pull(q.pin):cut(q.rope)}tick()}
+  return{status:S.status,why:S.why,tick:S.tick,coins:S.got,of:S.coins}}};
+
+// ---------- drawing ----------
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let scale=1,dpr=1;
+const small=document.createElement('canvas');small.width=W;small.height=H;const sctx=small.getContext('2d');const img=sctx.createImageData(W,H);
+const lavaC=document.createElement('canvas');lavaC.width=W;lavaC.height=H;const lctx=lavaC.getContext('2d');const limg=lctx.createImageData(W,H);
+const rockC=document.createElement('canvas');rockC.width=W;rockC.height=H;const rctx=rockC.getContext('2d');const rimg=rctx.createImageData(W,H);
+let bgC=null;
+
+function fit(){
+  const st=document.getElementById('stage');const aw=st.clientWidth-32,ah=st.clientHeight-10;
+  scale=Math.max(.3,Math.min(aw/(W*CS),ah/(H*CS)));dpr=Math.min(window.devicePixelRatio||1,3);
+  cv.style.width=W*CS*scale+'px';cv.style.height=H*CS*scale+'px';cv.width=Math.round(W*CS*scale*dpr);cv.height=Math.round(H*CS*scale*dpr);
+  bgC=null;
+}
+function hash(x,y){let h=x*374761393+y*668265263;h=(h^(h>>13))*1274126177;return((h^(h>>16))>>>0)/4294967296}
+function makeBg(){
+  const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;const g=c.getContext('2d');
+  g.setTransform(scale*dpr,0,0,scale*dpr,0,0);
+  const sky=g.createLinearGradient(0,0,0,H*CS);sky.addColorStop(0,'#3a2c66');sky.addColorStop(.55,'#2a2148');sky.addColorStop(1,'#1a1430');
+  g.fillStyle=sky;g.fillRect(0,0,W*CS,H*CS);
+  // back wall bricks
+  for(let r=0;r<H*CS/22;r++)for(let q=-1;q<W*CS/40+1;q++){const x=q*40+(r%2?20:0),y=r*22;const s=hash(q,r);
+    g.fillStyle=`rgba(${70+s*25|0},${62+s*20|0},${110+s*30|0},${.35+s*.15})`;g.beginPath();g.roundRect(x+2,y+2,36,18,4);g.fill()}
+  // walls
+  for(const r of S.walls){const[x,y,w,h]=r.map(v=>v*CS);
+    const gr=g.createLinearGradient(0,y,0,y+h);gr.addColorStop(0,'#a9a2b8');gr.addColorStop(1,'#78708c');
+    g.fillStyle=gr;g.beginPath();g.roundRect(x,y,w,h,Math.min(5,w/2,h/2));g.fill()}
+  // brick lines and highlights over the wall cells
+  g.save();g.beginPath();for(const r of S.walls){const[x,y,w,h]=r.map(v=>v*CS);g.rect(x,y,w,h)}g.clip();
+  g.strokeStyle='rgba(60,50,80,.45)';g.lineWidth=1.5;
+  for(let r=0;r<H*CS/16;r++){g.beginPath();g.moveTo(0,r*16);g.lineTo(W*CS,r*16);g.stroke();for(let q=0;q<W*CS/28+1;q++){const x=q*28+(r%2?14:0);g.beginPath();g.moveTo(x,r*16);g.lineTo(x,r*16+16);g.stroke()}}
+  g.restore();
+  for(const r of S.walls){const[x,y,w,h]=r.map(v=>v*CS);g.fillStyle='rgba(255,255,255,.22)';g.fillRect(x+1,y,w-2,2);g.strokeStyle='rgba(30,22,50,.6)';g.lineWidth=2;g.beginPath();g.roundRect(x,y,w,h,Math.min(5,w/2,h/2));g.stroke()}
+  bgC=c;
+}
+function drawCells(){
+  const d=img.data,ld=limg.data,rd=rimg.data,g=S.g,t=S.tick;d.fill(0);ld.fill(0);rd.fill(0);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=idx(x,y),c=g[k],p=k*4;if(c<STONE)continue;
+    const n=hash(x,y);
+    if(c===WATER){const top=y>0&&g[k-W]!==WATER;const sh=Math.sin(x*.7+y*.4+t*.08)*12;d[p]=top?150:50+sh;d[p+1]=top?225:150+sh;d[p+2]=255;d[p+3]=235}
+    else if(c===LAVA){const fl=Math.sin(x*.5-y*.3+t*.06+n*6)*30;d[p]=255;d[p+1]=110+fl+n*40;d[p+2]=20+n*30;d[p+3]=255;ld[p]=255;ld[p+1]=140;ld[p+2]=40;ld[p+3]=255}
+    else if(c===STONE){const s=70+n*35;rd[p]=s+10;rd[p+1]=s-4;rd[p+2]=s-10;rd[p+3]=255}
+    else if(c===COIN){const tw=(Math.sin(t*.12+n*40)>.93);rd[p]=tw?255:225+n*30;rd[p+1]=tw?250:170+n*40;rd[p+2]=tw?220:30+n*20;rd[p+3]=255}}
+  sctx.putImageData(img,0,0);lctx.putImageData(limg,0,0);rctx.putImageData(rimg,0,0);
+  ctx.imageSmoothingEnabled=true;
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.filter='blur(7px)';ctx.globalAlpha=.55;ctx.drawImage(lavaC,0,0,W*CS,H*CS);ctx.restore();
+  ctx.drawImage(small,0,0,W*CS,H*CS);
+  ctx.imageSmoothingEnabled=false;ctx.drawImage(rockC,0,0,W*CS,H*CS);ctx.imageSmoothingEnabled=true;
+}
+function drawPin(p){
+  if(p.state==='gone')return;const[x,y,w,h]=pinRect(p).map(v=>v*CS);const hz=p.d==='L'||p.d==='R';
+  const gr=hz?ctx.createLinearGradient(0,y,0,y+h):ctx.createLinearGradient(x,0,x+w,0);gr.addColorStop(0,'#fff1a8');gr.addColorStop(.45,'#ffc83d');gr.addColorStop(1,'#b86d0b');
+  ctx.fillStyle=gr;ctx.strokeStyle='#6b3d05';ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(x,y,w,h,3);ctx.fill();ctx.stroke();
+  // ring handle on the end it slides towards
+  let cx,cy;if(p.d==='L'){cx=x-9;cy=y+h/2}else if(p.d==='R'){cx=x+w+9;cy=y+h/2}else if(p.d==='U'){cx=x+w/2;cy=y-9}else{cx=x+w/2;cy=y+h+9}
+  const pulse=p.state==='in'&&S.status==='play'?1+Math.sin(S.tick*.12)*.08:1;
+  ctx.lineWidth=5*pulse;ctx.strokeStyle='#6b3d05';ctx.beginPath();ctx.arc(cx,cy,9,0,7);ctx.stroke();
+  ctx.lineWidth=3.2*pulse;ctx.strokeStyle='#ffd75e';ctx.beginPath();ctx.arc(cx,cy,9,0,7);ctx.stroke();
+  ctx.fillStyle='#fff5c2';ctx.beginPath();ctx.arc(cx-3,cy-4,1.6,0,7);ctx.fill();
+}
+function drawHero(h){
+  const x=(h.x+h.w/2)*CS,y=(h.y+h.h)*CS,f=h.face||1,t=h.t;
+  ctx.save();ctx.translate(x,y);
+  if(!h.alive&&h.how==='burn'){ctx.globalAlpha=Math.max(0,1-S.endT/50);ctx.filter='brightness(.3)'}
+  if(S.status==='win'){ctx.translate(0,-Math.abs(Math.sin(S.endT*.18))*8)}
+  ctx.scale(f,1);
+  const sw=h.moving?Math.sin(t*.35)*5:0;
+  // legs
+  ctx.fillStyle='#4a3424';ctx.fillRect(-6+sw*.5,-14,5,12);ctx.fillRect(1-sw*.5,-14,5,12);
+  ctx.fillStyle='#2b1d14';ctx.beginPath();ctx.roundRect(-7+sw*.5,-4,7,4,2);ctx.roundRect(0-sw*.5,-4,7,4,2);ctx.fill();
+  // body
+  ctx.fillStyle='#2ec4b6';ctx.beginPath();ctx.roundRect(-8,-30,16,18,5);ctx.fill();
+  ctx.fillStyle='#1a8f84';ctx.fillRect(-8,-18,16,3);
+  ctx.fillStyle='#ffc83d';ctx.fillRect(-2,-18,4,3);
+  // satchel strap and bag
+  ctx.strokeStyle='#8a5a2b';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(-6,-30);ctx.lineTo(6,-16);ctx.stroke();
+  ctx.fillStyle='#a86a32';ctx.beginPath();ctx.roundRect(-11,-20,7,7,2);ctx.fill();
+  // arm
+  const arm=S.status==='win'?-10:sw*.6;
+  ctx.fillStyle='#f1b98c';ctx.save();ctx.translate(3,-27);ctx.rotate((S.status==='win'?-2.4:0)+arm*.05);ctx.fillRect(-2,0,4,11);ctx.restore();
+  // head
+  ctx.fillStyle='#f1b98c';ctx.beginPath();ctx.arc(1,-38,8,0,7);ctx.fill();
+  ctx.fillStyle='#3b2214';ctx.beginPath();ctx.arc(-1,-41,8,Math.PI*.95,Math.PI*1.9);ctx.fill();ctx.beginPath();ctx.ellipse(-7,-37,3,6,0,0,7);ctx.fill();
+  // hat
+  ctx.fillStyle='#d9a55b';ctx.beginPath();ctx.ellipse(0,-44,13,3.2,0,0,7);ctx.fill();ctx.beginPath();ctx.roundRect(-7,-52,14,9,[6,6,1,1]);ctx.fill();
+  ctx.fillStyle='#b5442f';ctx.fillRect(-7,-46,14,2.5);
+  // face
+  ctx.fillStyle='#1b1020';ctx.beginPath();ctx.arc(4.5,-38,1.5,0,7);ctx.fill();
+  ctx.strokeStyle='#8a3f2a';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(4,-34.5,2.3,.2,Math.PI*.8);ctx.stroke();
+  if(!h.alive&&h.how!=='burn'){ctx.strokeStyle='#1b1020';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(3,-40);ctx.lineTo(6,-37);ctx.moveTo(6,-40);ctx.lineTo(3,-37);ctx.stroke()}
+  ctx.restore();
+}
+function drawFoe(f){
+  const x=(f.x+f.w/2)*CS,y=(f.y+f.h)*CS,s=f.face||-1;
+  ctx.save();ctx.translate(x,y);
+  if(!f.alive){const a=Math.max(0,1-f.dead/45);if(a<=0){ctx.restore();return}ctx.globalAlpha=a;if(f.how==='crush')ctx.scale(1.3,.35);else ctx.filter='brightness(.25)'}
+  ctx.scale(-s,1); // drawn facing left
+  const t=f.t,wb=f.moving?Math.sin(t*.5)*2:0;
+  ctx.strokeStyle='#4a1640';ctx.lineWidth=2.4;
+  for(let i=0;i<3;i++){const lx=-6+i*6;ctx.beginPath();ctx.moveTo(lx,-8);ctx.lineTo(lx-4,-2+(i%2?wb:-wb));ctx.lineTo(lx-5,0);ctx.stroke()}
+  // tail
+  ctx.strokeStyle='#8e2f7a';ctx.lineWidth=6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(10,-10);ctx.quadraticCurveTo(22,-18,16,-28);ctx.quadraticCurveTo(10,-34,4,-27);ctx.stroke();
+  ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.moveTo(4,-27);ctx.lineTo(-1,-23);ctx.lineTo(3,-31);ctx.fill();
+  // body
+  const gr=ctx.createLinearGradient(0,-18,0,-4);gr.addColorStop(0,'#c04a9f');gr.addColorStop(1,'#6e1d5e');
+  ctx.fillStyle=gr;ctx.beginPath();ctx.ellipse(2,-10,13,7,0,0,7);ctx.fill();
+  ctx.strokeStyle='#5a1550';ctx.lineWidth=1.2;for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(4+i*4,-10,6,-1.2,1.2);ctx.stroke()}
+  // claws
+  ctx.fillStyle='#a63a8c';ctx.lineWidth=3;ctx.strokeStyle='#a63a8c';ctx.beginPath();ctx.moveTo(-9,-11);ctx.lineTo(-16,-15+wb);ctx.stroke();
+  ctx.beginPath();ctx.arc(-18,-15+wb,4,.6,5.6);ctx.lineTo(-18,-15+wb);ctx.fill();
+  // eyes
+  ctx.fillStyle='#ffe066';ctx.beginPath();ctx.arc(-7,-13,2.6,0,7);ctx.arc(-2,-14,2.6,0,7);ctx.fill();
+  ctx.fillStyle='#1b0d1a';ctx.beginPath();ctx.arc(-7.6,-13,1.2,0,7);ctx.arc(-2.6,-14,1.2,0,7);ctx.fill();
+  ctx.strokeStyle='#1b0d1a';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(-10,-17);ctx.lineTo(-5,-15.5);ctx.moveTo(-5,-17.5);ctx.lineTo(0,-16.5);ctx.stroke();
+  ctx.restore();
+}
+function drawChest(c){
+  const x=c.x*CS,y=c.y*CS,w=c.w*CS,h=c.h*CS;
+  if(c.open){const gr=ctx.createRadialGradient(x+w/2,y,0,x+w/2,y,70);gr.addColorStop(0,`rgba(255,220,100,${.7*c.open})`);gr.addColorStop(1,'rgba(255,220,100,0)');ctx.fillStyle=gr;ctx.fillRect(x-70,y-70,w+140,140)}
+  ctx.fillStyle='#8a4b1c';ctx.beginPath();ctx.roundRect(x,y+h*.38,w,h*.62,3);ctx.fill();
+  ctx.fillStyle='#ffc83d';ctx.fillRect(x+5,y+h*.38,4,h*.62);ctx.fillRect(x+w-9,y+h*.38,4,h*.62);
+  ctx.save();ctx.translate(x,y+h*.42);ctx.rotate(-c.open*1.1);
+  ctx.fillStyle='#a35a22';ctx.beginPath();ctx.roundRect(0,-h*.42,w,h*.42,[8,8,1,1]);ctx.fill();
+  ctx.fillStyle='#ffc83d';ctx.fillRect(5,-h*.42,4,h*.42);ctx.fillRect(w-9,-h*.42,4,h*.42);ctx.restore();
+  if(!c.open){ctx.fillStyle='#ffd75e';ctx.beginPath();ctx.roundRect(x+w/2-4,y+h*.32,8,9,2);ctx.fill();ctx.fillStyle='#6b3d05';ctx.fillRect(x+w/2-1,y+h*.32+4,2,3)}
+  else{ctx.fillStyle='#ffe066';for(let i=0;i<5;i++){ctx.beginPath();ctx.arc(x+8+i*6,y+h*.4-2,3.5,0,7);ctx.fill()}}
+}
+function drawBoulder(b){
+  if(b.state==='gone')return;const cx=(b.x+b.r)*CS,cy=(b.y+b.r)*CS,r=b.r*CS;
+  if(b.rope&&!b.rope.cut){ctx.strokeStyle='#c9a26a';ctx.lineWidth=3;ctx.setLineDash([5,3]);ctx.beginPath();ctx.moveTo(b.rope.x*CS,b.rope.y*CS);ctx.lineTo(cx,cy-r+2);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#6d6680';ctx.beginPath();ctx.arc(b.rope.x*CS,b.rope.y*CS,5,0,7);ctx.fill()}
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(b.spin);
+  const gr=ctx.createRadialGradient(-r*.35,-r*.35,2,0,0,r);gr.addColorStop(0,'#b7aec2');gr.addColorStop(1,'#5a5268');
+  ctx.fillStyle=gr;ctx.beginPath();for(let i=0;i<10;i++){const a=i/10*Math.PI*2,rr=r*(.9+hash(i,3)*.12);ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#3e3850';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-r*.3,-r*.1);ctx.lineTo(r*.1,r*.2);ctx.lineTo(r*.4,r*.1);ctx.stroke();ctx.restore();
+}
+function drawFx(){
+  for(let i=S.fx.length-1;i>=0;i--){const p=S.fx[i];p.t++;p.x+=p.vx;p.y+=p.vy;
+    if(p.k==='rock'){p.vy+=.15;ctx.fillStyle='#8a8298';ctx.fillRect(p.x-2,p.y-2,4,4)}
+    else if(p.k==='steam'){p.vx*=.98;ctx.fillStyle=`rgba(235,235,255,${.45*(1-p.t/p.life)})`;ctx.beginPath();ctx.arc(p.x,p.y,4+p.t*.12,0,7);ctx.fill()}
+    else if(p.k==='spark'){ctx.fillStyle=`rgba(255,230,120,${1-p.t/p.life})`;ctx.fillRect(p.x,p.y,3,3)}
+    if(p.t>p.life)S.fx.splice(i,1)}
+}
+window.PFdraw=()=>draw();
+function draw(){
+  if(!bgC)makeBg();
+  ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(bgC,0,0);
+  ctx.setTransform(scale*dpr,0,0,scale*dpr,0,0);
+  drawCells();
+  drawChest(S.chest);
+  S.boulders.forEach(drawBoulder);
+  S.foes.forEach(drawFoe);
+  drawHero(S.hero);
+  S.pins.forEach(drawPin);
+  drawFx();
+}
+
+// ---------- sound ----------
+let AC=null;
+function tone(f,d,type='sine',v=.15,slide=0){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f*slide),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}
+let lastHiss=0;
+function playSfx(){
+  for(const s of S.sfx){
+    if(s==='pin')tone(520,.18,'triangle',.18,1.8);
+    else if(s==='snip')tone(900,.08,'square',.08,.5);
+    else if(s==='coin')tone(1200+Math.random()*300,.09,'square',.05);
+    else if(s==='hiss'){if(performance.now()-lastHiss>180){lastHiss=performance.now();tone(200,.25,'sawtooth',.03,3)}}
+    else if(s==='burn')tone(160,.4,'sawtooth',.12,.4);
+    else if(s==='crush'||s==='thud')tone(90,.3,'square',.15,.5);
+    else if(s==='win'){[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.25,'triangle',.18),i*110))}
+    else if(s==='lose'){[392,330,262].forEach((f,i)=>setTimeout(()=>tone(f,.3,'triangle',.15),i*160))}
+  }
+  S.sfx.length=0;
+}
+
+// ---------- game flow ----------
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let progress=store.get('pinfall',{unlocked:1,stars:{},bank:0});
+let cur=Math.min(progress.unlocked,LEVELS.length)-1,shown=false;
+function start(n){cur=n;load(n);shown=false;$('title').textContent='Level '+(n+1);
+  ['win','lose','levels'].forEach(id=>$(id).classList.remove('on'));
+  const hint=$('hint');hint.textContent=LEVELS[n].hint||'';hint.style.opacity=1;bgC=null}
+function finish(){
+  shown=true;
+  if(S.status==='win'){const st=stars();progress.stars[cur]=Math.max(progress.stars[cur]||0,st);progress.unlocked=Math.max(progress.unlocked,Math.min(cur+2,LEVELS.length));progress.bank+=S.got;store.set('pinfall',progress);
+    $('winStars').innerHTML=[0,1,2].map(i=>i<st?'<b>★</b>':'<s>★</s>').join('');
+    $('winText').textContent=S.coins?`You picked up ${S.got} of ${S.coins} coins.`:'Clean run!';
+    $('wNext').style.display=cur<LEVELS.length-1?'':'none';$('win').classList.add('on')}
+  else{$('loseText').textContent=S.why||'Try a different order.';$('lose').classList.add('on')}
+}
+function showLevels(){
+  const g=$('grid');g.innerHTML='';
+  LEVELS.forEach((L,i)=>{const b=document.createElement('button');const s=progress.stars[i]||0;b.innerHTML=`${i+1}<small>${'★'.repeat(s)}</small>`;b.disabled=i>=progress.unlocked;if(i===cur)b.className='cur';b.title=L.name;b.onclick=()=>start(i);g.appendChild(b)});
+  $('levels').classList.add('on');
+}
+$('bLevels').onclick=showLevels;$('lvClose').onclick=()=>$('levels').classList.remove('on');
+$('bRestart').onclick=()=>start(cur);$('lRetry').onclick=()=>start(cur);$('wAgain').onclick=()=>start(cur);$('wNext').onclick=()=>start(cur+1);
+
+cv.addEventListener('pointerdown',e=>{
+  if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(_){}}
+  if(S.status!=='play')return;
+  const r=cv.getBoundingClientRect(),px=(e.clientX-r.left)/scale,py=(e.clientY-r.top)/scale;
+  // nearest pin (handle or body), then ropes
+  let best=-1,bd=26;
+  S.pins.forEach((p,i)=>{if(p.state!=='in')return;const[x,y,w,h]=pinRect(p).map(v=>v*CS);
+    const dx=Math.max(x-px,0,px-(x+w)),dy=Math.max(y-py,0,py-(y+h));let d=Math.hypot(dx,dy);
+    let cx,cy;if(p.d==='L'){cx=x-9;cy=y+h/2}else if(p.d==='R'){cx=x+w+9;cy=y+h/2}else if(p.d==='U'){cx=x+w/2;cy=y-9}else{cx=x+w/2;cy=y+h+9}
+    d=Math.min(d,Math.hypot(px-cx,py-cy)-8);if(d<bd){bd=d;best=i}});
+  if(best>=0){pull(best);$('hint').style.opacity=0;return}
+  S.boulders.forEach((b,i)=>{if(b.state!=='hang')return;const ax=b.rope.x*CS,ay=b.rope.y*CS,bx=(b.x+b.r)*CS,by=b.y*CS;
+    const t=Math.max(0,Math.min(1,((px-ax)*(bx-ax)+(py-ay)*(by-ay))/((bx-ax)**2+(by-ay)**2||1)));
+    if(Math.hypot(px-(ax+t*(bx-ax)),py-(ay+t*(by-ay)))<18){cut(i);$('hint').style.opacity=0}});
+});
+
+let acc=0,last=performance.now();
+function loop(now){
+  acc+=Math.min(100,now-last);last=now;
+  while(acc>=1000/60){tick();acc-=1000/60}
+  draw();playSfx();
+  $('coinN').textContent=progress.bank+(S.status==='win'?0:S.got);
+  if(S.status!=='play'&&!shown&&S.endT>70)finish();
+  requestAnimationFrame(loop);
+}
+addEventListener('resize',fit);
+start(cur);fit();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
